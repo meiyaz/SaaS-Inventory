@@ -1,5 +1,4 @@
 import React from 'react';
-import PropTypes from 'prop-types';
 
 /**
  * A wrapper component that applies a custom scrollbar style to its children.
@@ -28,14 +27,6 @@ const Scrollbar = ({
             {children}
         </Component>
     );
-};
-
-Scrollbar.propTypes = {
-    children: PropTypes.node.isRequired,
-    className: PropTypes.string,
-    dark: PropTypes.bool,
-    horizontal: PropTypes.bool,
-    as: PropTypes.elementType
 };
 
 export default Scrollbar;
