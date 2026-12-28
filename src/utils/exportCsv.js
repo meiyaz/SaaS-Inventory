@@ -10,7 +10,9 @@
  */
 export const downloadCsv = (filename, columns, rows) => {
     const escape = (v) => {
-        const s = String(v ?? '');
+        let s = String(v ?? '');
+        // text starting with = + - @ would run as a formula in Excel
+        if (/^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s))) s = `'${s}`;
         return s.includes(',') || s.includes('"') || s.includes('\n')
             ? `"${s.replace(/"/g, '""')}"`
             : s;

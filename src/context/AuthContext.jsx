@@ -112,12 +112,20 @@ export const AuthProvider = ({ children }) => {
         return await supabase.auth.signInWithPassword({ email, password });
     };
 
+    const sendPasswordReset = async (email) => {
+        return await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+    };
+
+    const updatePassword = async (password) => {
+        return await supabase.auth.updateUser({ password });
+    };
+
     const logout = async () => {
         return await supabase.auth.signOut();
     };
 
     return (
-        <AuthContext.Provider value={{ user, role, orgId, orgName, permissions, login, logout, loading }}>
+        <AuthContext.Provider value={{ user, role, orgId, orgName, permissions, login, logout, sendPasswordReset, updatePassword, loading }}>
             {loading ? (
                 <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>

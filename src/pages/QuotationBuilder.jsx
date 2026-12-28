@@ -3,6 +3,7 @@ import { supabase } from '../supabase';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Send, Calculator, Plus, X, Search, Trash2 } from 'lucide-react';
 import Select from '../components/ui/Select';
+import { quoteTotals, taxRate } from '../utils/quoteTotals';
 
 const GST_RATES = [18, 12, 5, 0];
 const DEFAULT_TERMS = `1. This estimate is valid for 30 days from the date of issue.
@@ -76,7 +77,7 @@ const QuotationBuilder = ({ isEdit }) => {
                 if (quote.project_id) setProject(quote.projects || { id: quote.project_id, title: 'Project' });
                 setLineItems(quote.line_items || []);
                 setForm(prev => ({ ...prev, projectId: quote.project_id || '', validUntil: quote.valid_until ? quote.valid_until.split('T')[0] : prev.validUntil }));
-                setGstRate(quote.gst_rate || 18);
+                setGstRate(taxRate(quote.gst_rate));
                 setDiscountPct(quote.discount_pct || 0);
                 setCablingCost(quote.cabling_cost || 0);
                 setLaborCost(quote.labor_cost || 0);
@@ -166,13 +167,9 @@ const QuotationBuilder = ({ isEdit }) => {
     };
 
     // Live Calculations
-    const bomSellValue = lineItems.reduce((s, i) => s + ((parseFloat(i.unit_sell_price) || 0) * parseInt(i.quantity || 1)), 0);
-    const extrasCost = parseFloat(cablingCost || 0) + parseFloat(laborCost || 0) + parseFloat(otherCost || 0);
-    const subTotal = bomSellValue + extrasCost;
-    const discountAmt = subTotal * (parseFloat(discountPct || 0) / 100);
-    const afterDiscount = subTotal - discountAmt;
-    const gstAmt = afterDiscount * (parseFloat(gstRate) / 100);
-    const grandTotal = afterDiscount + gstAmt;
+    const {
+        itemsValue: bomSellValue, extras: extrasCost, subTotal, discount: discountAmt, afterDiscount, gst: gstAmt, grandTotal,
+    } = quoteTotals({ lineItems, cablingCost, laborCost, otherCost, discountPct, gstRate });
 
     const handleSave = async (status = 'DRAFT') => {
         if (!clientId && !projectId) {

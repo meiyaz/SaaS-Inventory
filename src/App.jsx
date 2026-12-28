@@ -3,6 +3,8 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import Landing from './pages/Landing';
 import Register from './pages/Register';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import Clients from './pages/Clients';
@@ -58,22 +60,6 @@ const ProtectedRoute = ({ children, requiredPermission, allowedRoles }) => {
     return children;
 };
 
-// Placeholder components for the dashboard routes
-const DashboardHome = () => (
-    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6">
-        <h2 className="text-xl font-bold text-slate-800 mb-4">Overview</h2>
-        <p className="text-slate-600">Welcome back! Authentication is now live via Supabase.</p>
-    </div>
-);
-
-const PlaceholderView = ({ title }) => (
-    <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-6 flex flex-col items-center justify-center min-h-[400px]">
-        <div className="w-12 h-12 rounded-full border-4 border-slate-100 border-t-blue-600 animate-spin mb-4"></div>
-        <h2 className="text-xl font-bold text-slate-800 mb-2">{title} Management</h2>
-        <p className="text-slate-500 text-sm">Module is currently under construction.</p>
-    </div>
-);
-
 function App() {
     return (
         <AuthProvider>
@@ -84,6 +70,8 @@ function App() {
                         <Route path="/" element={<Landing />} />
                         <Route path="/register" element={<Register />} />
                         <Route path="/login" element={<Login />} />
+                        <Route path="/forgot-password" element={<ForgotPassword />} />
+                        <Route path="/reset-password" element={<ResetPassword />} />
 
                         {/* Protected Admin Routes */}
                         <Route

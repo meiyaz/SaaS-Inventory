@@ -37,3 +37,13 @@ Apply the SQL migrations (`/sql`) in your Supabase project in this exact order:
 ```bash
 npm run dev
 ```
+
+### Tests
+
+```bash
+npm test
+```
+
+### Password reset
+
+In Supabase, open **Authentication > URL Configuration** and add `https://your-domain/reset-password` (and `http://localhost:5173/reset-password` for local work) to the redirect URLs. Without it the link in the email opens the home page instead.

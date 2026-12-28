@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react';
 import { supabase } from '../supabase';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Upload, FileText, Download, CheckCircle2, XCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { taxRate } from '../utils/quoteTotals';
 
 const REQUIRED_COLS = ['sku', 'name', 'base_price', 'selling_price'];
 const ALL_COLS = [
@@ -85,7 +86,7 @@ const ProductImport = () => {
                 brand: row.brand || null,
                 base_price: Number(row.base_price),
                 selling_price: Number(row.selling_price),
-                tax_rate: Number(row.tax_rate) || 18,
+                tax_rate: taxRate(row.tax_rate),
                 unit: row.unit || 'Pieces',
                 current_stock: Number(row.current_stock) || 0,
                 min_stock_alert: Number(row.min_stock_alert) || 5,

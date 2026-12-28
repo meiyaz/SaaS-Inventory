@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../supabase';
 import { X, PackagePlus } from 'lucide-react';
+import { taxRate } from '../../utils/quoteTotals';
 
 const ProductModal = ({ isOpen, onClose, product, categories, suppliers }) => {
     const isEditing = !!product;
@@ -33,7 +34,7 @@ const ProductModal = ({ isOpen, onClose, product, categories, suppliers }) => {
                 description: product.description || '',
                 base_price: product.base_price || '',
                 selling_price: product.selling_price || '',
-                tax_rate: product.tax_rate || '18',
+                tax_rate: String(taxRate(product.tax_rate)),
                 unit: product.unit || 'Pieces',
                 min_stock_alert: product.min_stock_alert || '',
                 current_stock: product.current_stock || '0',

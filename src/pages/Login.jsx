@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Mail, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -91,23 +91,10 @@ export const Login = () => {
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-between">
-                            <div className="flex items-center">
-                                <input
-                                    id="remember-me"
-                                    name="remember-me"
-                                    type="checkbox"
-                                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded cursor-pointer"
-                                />
-                                <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-700 cursor-pointer">
-                                    Remember me
-                                </label>
-                            </div>
-                            <div className="text-sm">
-                                <a href="#" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
-                                    Forgot password?
-                                </a>
-                            </div>
+                        <div className="text-right text-sm">
+                            <Link to="/forgot-password" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+                                Forgot password?
+                            </Link>
                         </div>
 
                         <div>
