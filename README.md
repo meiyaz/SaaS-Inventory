@@ -32,6 +32,10 @@ Apply the SQL migrations (`/sql`) in your Supabase project in this exact order:
 2. `init_schema.sql` (Creates tables, RLS policies, and triggers)
 3. `demo_data.sql` (Seeds an initial organization and auth users)
 
+### Hosting
+
+On Vercel, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Environment Variables and redeploy. Until then the home page opens, and sign in explains that no database is connected.
+
 ### Development Server
 
 ```bash

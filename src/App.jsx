@@ -33,6 +33,10 @@ import InvoicePrint from './pages/InvoicePrint';
 import AuditLogs from './pages/AuditLogs';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
+import NotConnected from './pages/NotConnected';
+import { isConnected } from './supabase';
+
+const withDatabase = (page) => (isConnected ? page : <NotConnected />);
 
 const ProtectedRoute = ({ children, requiredPermission, allowedRoles }) => {
     const { user, role, permissions, loading } = useAuth();
@@ -68,10 +72,10 @@ function App() {
                     <Routes>
                         {/* Public Routes */}
                         <Route path="/" element={<Landing />} />
-                        <Route path="/register" element={<Register />} />
-                        <Route path="/login" element={<Login />} />
-                        <Route path="/forgot-password" element={<ForgotPassword />} />
-                        <Route path="/reset-password" element={<ResetPassword />} />
+                        <Route path="/register" element={withDatabase(<Register />)} />
+                        <Route path="/login" element={withDatabase(<Login />)} />
+                        <Route path="/forgot-password" element={withDatabase(<ForgotPassword />)} />
+                        <Route path="/reset-password" element={withDatabase(<ResetPassword />)} />
 
                         {/* Protected Admin Routes */}
                         <Route
