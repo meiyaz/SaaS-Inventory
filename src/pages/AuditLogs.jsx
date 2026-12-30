@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { History, Search } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -27,7 +27,7 @@ const AuditLogs = () => {
 
     const fetchLogs = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('audit_logs')
             .select('*')
             .order('timestamp', { ascending: false })

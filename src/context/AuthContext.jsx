@@ -1,139 +1,118 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { supabase } from '../supabase';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { account, db } from '../database';
 
 const AuthContext = createContext({});
 
 export const useAuth = () => useContext(AuthContext);
 
+const NOBODY = { role: null, orgId: null, orgName: null, permissions: [], disabled: false };
+
+// The sign-in service names most problems by code. Problems with an emailed code only differ in their text.
+const MESSAGES = {
+    invalid_credentials: 'Wrong email or password.',
+    user_already_exists: 'This email has an account already. Sign in instead.',
+    email_exists: 'This email has an account already. Sign in instead.',
+    weak_password: 'Use a longer password, with 8 or more characters.',
+    email_address_invalid: 'This email address does not look right.',
+    'invalid otp': 'This code is not right. Check the newest email.',
+    'otp expired': 'This code is too old. Send a new one.',
+    'too many attempts': 'Too many wrong codes. Send a new one.',
+};
+
+// Runs one sign-in step. Returns nothing when it worked, or the code and text of the problem.
+async function attempt(step) {
+    let problem;
+    try {
+        problem = (await step()).error;
+    } catch (error) {
+        problem = error;
+    }
+    if (!problem) return null;
+    const { code } = problem;
+    if (problem.status === 429) return { code, message: 'Too many tries. Wait a few minutes and try again.' };
+    return { code, message: MESSAGES[code] || MESSAGES[problem.message?.toLowerCase()] || problem.message || 'That did not work. Check your internet connection and try again.' };
+}
+
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
-    const [role, setRole] = useState(null);
-    const [orgId, setOrgId] = useState(null);
-    const [orgName, setOrgName] = useState(null);
-    const [permissions, setPermissions] = useState([]);
+    const [workspace, setWorkspace] = useState(NOBODY);
     const [loading, setLoading] = useState(true);
+    const current = useRef(undefined);
 
-    const fetchUserContext = async (userId) => {
-        if (!userId) {
-            setRole(null);
-            setOrgId(null);
-            return;
-        }
-        try {
-            const { data, error } = await supabase
-                .from('organization_members')
-                .select('role, organization_id, organizations(role_settings, name)')
-                .eq('user_id', userId)
-                .maybeSingle();
+    // Joins the workspace the person was invited to, then reads their role
+    const loadWorkspace = useCallback(async (userId) => {
+        const { error: openError } = await db.rpc('open_workspace');
+        if (openError) throw new Error(openError.message);
+        const { data, error } = await db
+            .from('organization_members')
+            .select('role, is_active, organization_id, organizations(role_settings, name)')
+            .eq('user_id', userId)
+            .maybeSingle();
+        if (error) throw new Error(error.message);
 
-            if (error) throw error;
-            if (data) {
-                const userRole = data.role || 'TECHNICIAN';
-                setRole(userRole);
-                setOrgId(data.organization_id);
-                setOrgName(data.organizations?.name || null);
-
-                if (userRole === 'ADMIN') {
-                    setPermissions(['ADMIN_ALL']);
-                } else {
-                    const settings = data.organizations?.role_settings || {};
-                    setPermissions(settings[userRole] || []);
-                }
-            } else {
-                setRole('TECHNICIAN');
-                setOrgId(null);
-                setOrgName(null);
-                setPermissions([]);
-            }
-        } catch (error) {
-            console.warn("Could not fetch user context:", error.message);
-            setRole('TECHNICIAN');
-            setOrgId(null);
-            setOrgName(null);
-            setPermissions([]);
-        }
-    };
-
-    useEffect(() => {
-        let mounted = true;
-
-        const initializeAuth = async () => {
-            try {
-                const { data: { session }, error } = await supabase.auth.getSession();
-                if (error) throw error;
-
-                const currentUser = session?.user ?? null;
-                if (mounted) setUser(currentUser);
-
-                if (currentUser) {
-                    await fetchUserContext(currentUser.id);
-                } else if (mounted) {
-                    setRole(null);
-                    setOrgId(null);
-                }
-            } catch (err) {
-                console.warn("Session retrieval failed:", err.message);
-                if (mounted) {
-                    setUser(null);
-                    setRole(null);
-                    setOrgId(null);
-                }
-            } finally {
-                if (mounted) setLoading(false);
-            }
-        };
-
-        initializeAuth();
-
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            const currentUser = session?.user ?? null;
-            if (mounted) setUser(currentUser);
-
-            if (currentUser) {
-                fetchUserContext(currentUser.id).finally(() => {
-                    if (mounted) setLoading(false);
-                });
-            } else {
-                if (mounted) {
-                    setRole(null);
-                    setOrgId(null);
-                    setLoading(false);
-                }
-            }
-        });
-
-        return () => {
-            mounted = false;
-            subscription.unsubscribe();
-        };
+        const next = !data ? NOBODY
+            : !data.is_active ? { ...NOBODY, disabled: true }
+                : {
+                    role: data.role,
+                    orgId: data.organization_id,
+                    orgName: data.organizations?.name || null,
+                    permissions: data.role === 'ADMIN' ? ['ADMIN_ALL'] : (data.organizations?.role_settings || {})[data.role] || [],
+                    disabled: false,
+                };
+        setWorkspace(next);
+        return next;
     }, []);
 
-    const login = async (email, password) => {
-        return await supabase.auth.signInWithPassword({ email, password });
+    const enter = useCallback(async (nextUser) => {
+        const id = nextUser?.id ?? null;
+        if (current.current === id) return;
+        current.current = id;
+        setLoading(true);
+        setUser(nextUser ?? null);
+        try {
+            if (id) await loadWorkspace(id);
+            else setWorkspace(NOBODY);
+        } catch (error) {
+            console.warn('Could not open the workspace:', error.message);
+            setWorkspace(NOBODY);
+        } finally {
+            setLoading(false);
+        }
+    }, [loadWorkspace]);
+
+    useEffect(() => {
+        db.auth.getSession().then(({ data }) => enter(data?.session?.user), () => enter(null));
+        const { data: { subscription } } = db.auth.onAuthStateChange((event, session) => {
+            if (event !== 'INITIAL_SESSION') enter(session?.user);
+        });
+        return () => subscription.unsubscribe();
+    }, [enter]);
+
+    // Used after a step that signs the person in, so the next screen knows them
+    const refresh = async () => {
+        const { data } = await db.auth.getSession({ forceFetch: true });
+        const nextUser = data?.session?.user ?? null;
+        current.current = nextUser?.id ?? null;
+        setUser(nextUser);
+        return nextUser ? loadWorkspace(nextUser.id) : null;
     };
 
-    const sendPasswordReset = async (email) => {
-        return await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+    const value = {
+        user,
+        confirmed: Boolean(user?.email_confirmed_at),
+        ...workspace,
+        loading,
+        refresh,
+        login: (email, password) => attempt(() => account.signIn.email({ email, password })),
+        register: (email, password) => attempt(() => account.signUp.email({ email, password, name: email.split('@')[0] })),
+        sendCode: (email, type) => attempt(() => account.emailOtp.sendVerificationOtp({ email, type })),
+        confirmEmail: (email, otp) => attempt(() => account.emailOtp.verifyEmail({ email, otp })),
+        resetPassword: (email, otp, password) => attempt(() => account.emailOtp.resetPassword({ email, otp, password })),
+        logout: async () => {
+            await db.auth.signOut();
+            await enter(null);
+        },
     };
 
-    const updatePassword = async (password) => {
-        return await supabase.auth.updateUser({ password });
-    };
-
-    const logout = async () => {
-        return await supabase.auth.signOut();
-    };
-
-    return (
-        <AuthContext.Provider value={{ user, role, orgId, orgName, permissions, login, logout, sendPasswordReset, updatePassword, loading }}>
-            {loading ? (
-                <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-                    <p className="text-slate-500 font-medium">Resolving Session...</p>
-                </div>
-            ) : (
-                children
-            )}
-        </AuthContext.Provider>
-    );
+    return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

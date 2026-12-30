@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { ArrowLeft, User, FileText, Receipt, FolderKanban, Phone, Mail, MapPin, Hash, Globe } from 'lucide-react';
 
 const fmt = (n) => n != null ? `₹${Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : '—';
@@ -49,10 +49,10 @@ const ClientDetail = () => {
         const fetchAll = async () => {
             setLoading(true);
             const [cRes, qRes, iRes, pRes] = await Promise.all([
-                supabase.from('clients').select('*').eq('id', clientId).single(),
-                supabase.from('quotations').select('id, quote_number, status, grand_total, created_at, valid_until').eq('client_id', clientId).order('created_at', { ascending: false }),
-                supabase.from('invoices').select('id, invoice_number, status, grand_total, due_date, created_at').eq('client_id', clientId).order('created_at', { ascending: false }),
-                supabase.from('projects').select('id, title, project_code, status, start_date').eq('client_id', clientId).order('created_at', { ascending: false }),
+                db.from('clients').select('*').eq('id', clientId).single(),
+                db.from('quotations').select('id, quote_number, status, grand_total, created_at, valid_until').eq('client_id', clientId).order('created_at', { ascending: false }),
+                db.from('invoices').select('id, invoice_number, status, grand_total, due_date, created_at').eq('client_id', clientId).order('created_at', { ascending: false }),
+                db.from('projects').select('id, title, project_code, status, start_date').eq('client_id', clientId).order('created_at', { ascending: false }),
             ]);
             setClient(cRes.data);
             setQuotes(qRes.data || []);

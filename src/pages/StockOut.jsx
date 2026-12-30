@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { ArrowUpRight, Search, AlertTriangle, CheckCircle2, PackageMinus } from 'lucide-react';
 import Select from '../components/ui/Select';
 
@@ -26,7 +26,7 @@ const StockOut = () => {
         setLoading(true);
         // In the future, we will fetch active Projects here for the Reference field dropdown
         // For now, we'll just fetch products that actually have stock > 0
-        const { data } = await supabase
+        const { data } = await db
             .from('products')
             .select('id, name, sku, current_stock, selling_price')
             .gt('current_stock', 0) // Only show items that are in stock!
@@ -60,9 +60,9 @@ const StockOut = () => {
         }
 
         try {
-            const { data: { user } } = await supabase.auth.getUser();
+            const { data: { user } } = await db.auth.getUser();
 
-            const { error: txError } = await supabase.from('stock_transactions').insert([{
+            const { error: txError } = await db.from('stock_transactions').insert([{
                 product_id: selectedProduct,
                 transaction_type: 'OUT',
                 quantity: qtyInt,
@@ -74,7 +74,7 @@ const StockOut = () => {
             if (txError) throw txError;
 
             const newStock = prod.current_stock - qtyInt;
-            const { error: prodError } = await supabase.from('products')
+            const { error: prodError } = await db.from('products')
                 .update({ current_stock: newStock })
                 .eq('id', selectedProduct);
             if (prodError) throw prodError;

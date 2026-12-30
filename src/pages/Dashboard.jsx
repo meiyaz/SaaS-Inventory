@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -32,17 +32,17 @@ const Dashboard = () => {
 
         let taskQuery = Promise.resolve({ data: null });
         if (role === 'TECHNICIAN' && user) {
-            taskQuery = supabase.from('tasks').select('*').eq('assigned_to', user.id).neq('status', 'COMPLETED').order('priority', { ascending: false }).limit(4);
+            taskQuery = db.from('tasks').select('*').eq('assigned_to', user.id).neq('status', 'COMPLETED').order('priority', { ascending: false }).limit(4);
         }
 
         const [prodRes, logRes, amcRes, quoteRes, taskRes, invRes, expRes] = await Promise.all([
-            supabase.from('products').select('id, name, sku, current_stock, min_stock_alert'),
-            supabase.from('stock_transactions').select('id, transaction_type, quantity, created_at, products(name)').order('created_at', { ascending: false }).limit(6),
-            supabase.from('amc_contracts').select('id, contract_number, end_date, clients(company_name, name)').in('status', ['ACTIVE']).lte('end_date', thirtyDaysFromNow.toISOString()).gte('end_date', new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).order('end_date'),
-            supabase.from('quotations').select('id, quote_number, grand_total, created_at, projects(title)').eq('status', 'DRAFT').order('created_at', { ascending: false }).limit(4),
+            db.from('products').select('id, name, sku, current_stock, min_stock_alert'),
+            db.from('stock_transactions').select('id, transaction_type, quantity, created_at, products(name)').order('created_at', { ascending: false }).limit(6),
+            db.from('amc_contracts').select('id, contract_number, end_date, clients(company_name, name)').in('status', ['ACTIVE']).lte('end_date', thirtyDaysFromNow.toISOString()).gte('end_date', new Date(new Date().setHours(0, 0, 0, 0)).toISOString()).order('end_date'),
+            db.from('quotations').select('id, quote_number, grand_total, created_at, projects(title)').eq('status', 'DRAFT').order('created_at', { ascending: false }).limit(4),
             taskQuery,
-            supabase.from('invoices').select('grand_total').neq('status', 'DRAFT'),
-            supabase.from('expenses').select('amount')
+            db.from('invoices').select('grand_total').neq('status', 'DRAFT'),
+            db.from('expenses').select('amount')
         ]);
 
         const products = prodRes.data || [];

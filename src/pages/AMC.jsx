@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { ShieldCheck, Plus, Search, X, Save, Trash2, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
 import Select from '../components/ui/Select';
 import { useToast } from '../context/ToastContext';
@@ -58,11 +58,11 @@ const AMC = () => {
     const fetchAll = async () => {
         setLoading(true);
         const [cRes, clRes, prRes] = await Promise.all([
-            supabase.from('amc_contracts')
+            db.from('amc_contracts')
                 .select('*, clients(name, company_name), projects(title, project_code)')
                 .order('end_date', { ascending: true }),
-            supabase.from('clients').select('id, name, company_name').order('company_name'),
-            supabase.from('projects').select('id, title, project_code, client_id').order('title'),
+            db.from('clients').select('id, name, company_name').order('company_name'),
+            db.from('projects').select('id, title, project_code, client_id').order('title'),
         ]);
         if (!cRes.error) setContracts(cRes.data || []);
         if (!clRes.error) setClients(clRes.data || []);
@@ -105,8 +105,8 @@ const AMC = () => {
             annual_value: parseFloat(form.annual_value) || 0,
         };
         const { error: err } = editId
-            ? await supabase.from('amc_contracts').update(payload).eq('id', editId)
-            : await supabase.from('amc_contracts').insert([payload]);
+            ? await db.from('amc_contracts').update(payload).eq('id', editId)
+            : await db.from('amc_contracts').insert([payload]);
         if (err) setError(err.message);
         else { setIsOpen(false); fetchAll(); }
         setSaving(false);
@@ -118,7 +118,7 @@ const AMC = () => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                await supabase.from('amc_contracts').delete().eq('id', editId);
+                await db.from('amc_contracts').delete().eq('id', editId);
                 setIsOpen(false);
                 fetchAll();
             },

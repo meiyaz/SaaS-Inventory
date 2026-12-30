@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import Select from '../components/ui/Select';
 import { Receipt, Search, Download, Clock, CheckCircle, XCircle, Printer, CreditCard, X, Eye } from 'lucide-react';
@@ -40,7 +40,7 @@ const Invoices = () => {
 
     const fetchInvoices = async () => {
         setLoading(true);
-        const { data: invData, error } = await supabase
+        const { data: invData, error } = await db
             .from('invoices')
             .select('*')
             .order('created_at', { ascending: false });
@@ -49,7 +49,7 @@ const Invoices = () => {
         const clientIds = [...new Set((invData || []).map(i => i.client_id).filter(Boolean))];
         let clientMap = {};
         if (clientIds.length > 0) {
-            const { data: cData } = await supabase.from('clients').select('id, name, company_name').in('id', clientIds);
+            const { data: cData } = await db.from('clients').select('id, name, company_name').in('id', clientIds);
             (cData || []).forEach(c => { clientMap[c.id] = c; });
         }
 
@@ -62,7 +62,7 @@ const Invoices = () => {
         setSaving(true);
         const paidAmt = parseFloat(payForm.amount) || 0;
         const rcptNum = `RCPT - ${Date.now()} `;
-        const { error } = await supabase.from('payment_receipts').insert([{
+        const { error } = await db.from('payment_receipts').insert([{
             invoice_id: payModal.id,
             receipt_number: rcptNum,
             amount: paidAmt,
@@ -73,10 +73,10 @@ const Invoices = () => {
         }]);
 
         if (!error) {
-            const { data: receipts } = await supabase.from('payment_receipts').select('amount').eq('invoice_id', payModal.id);
+            const { data: receipts } = await db.from('payment_receipts').select('amount').eq('invoice_id', payModal.id);
             const totalPaid = (receipts || []).reduce((s, r) => s + Number(r.amount), 0);
             const newStatus = totalPaid >= payModal.grand_total ? 'PAID' : 'PARTIAL';
-            await supabase.from('invoices').update({ status: newStatus }).eq('id', payModal.id);
+            await db.from('invoices').update({ status: newStatus }).eq('id', payModal.id);
             setPayModal(null);
             fetchInvoices();
         } else {

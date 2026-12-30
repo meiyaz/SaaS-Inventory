@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { Plus, Search, MapPin, Phone, Mail, FileText, Trash2, Edit } from 'lucide-react';
 import SupplierModal from '../components/suppliers/SupplierModal';
 import { useToast } from '../context/ToastContext';
@@ -20,7 +20,7 @@ const Suppliers = () => {
 
     const fetchSuppliers = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('suppliers')
             .select('*')
             .order('created_at', { ascending: false });
@@ -50,7 +50,7 @@ const Suppliers = () => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                const { error } = await supabase.from('suppliers').delete().eq('id', id);
+                const { error } = await db.from('suppliers').delete().eq('id', id);
                 if (!error) setSuppliers(suppliers.filter(s => s.id !== id));
                 else toast('Failed to delete supplier.', 'error');
             },

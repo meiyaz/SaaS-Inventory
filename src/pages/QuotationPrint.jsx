@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ArrowLeft, Printer, ArrowRightLeft } from 'lucide-react';
@@ -27,10 +27,10 @@ const QuotationPrint = () => {
     const fetchData = async () => {
         setLoading(true);
         const [{ data: q }, { data: orgData }] = await Promise.all([
-            supabase.from('quotations')
+            db.from('quotations')
                 .select('*, clients(name, company_name, gst_number, address, phone, email), projects(title, project_code, site_address, clients(name, company_name, gst_number, address, phone, email))')
                 .eq('id', quoteId).single(),
-            orgId ? supabase.from('organizations').select('name, phone, address, gst_number, billing_email').eq('id', orgId).single() : { data: null },
+            orgId ? db.from('organizations').select('name, phone, address, gst_number, billing_email').eq('id', orgId).single() : { data: null },
         ]);
 
         if (q) {
@@ -38,7 +38,7 @@ const QuotationPrint = () => {
             if (q.line_items && q.line_items.length > 0) {
                 setBomItems(q.line_items);
             } else if (q.project_id) {
-                const { data: bom } = await supabase
+                const { data: bom } = await db
                     .from('project_bom')
                     .select('*, products(name, sku)')
                     .eq('project_id', q.project_id)
@@ -77,7 +77,7 @@ const QuotationPrint = () => {
                         billing_amount: quote.grand_total,
                         created_by: user?.id,
                     };
-                    const { error } = await supabase.from('tasks').insert([payload]);
+                    const { error } = await db.from('tasks').insert([payload]);
                     if (error) throw error;
                     toast('Task created. Head over to Tasks to view it.', 'success');
                 } catch (err) {
@@ -91,10 +91,10 @@ const QuotationPrint = () => {
     const client = quote.clients || quote.projects?.clients;
     const project = quote.projects;
 
-    const cName = org.name || 'Your Company Name';
-    const cAddress = org.address || '123, Business Street, City';
-    const cGst = org.gst_number || 'YOUR_GST_NUMBER';
-    const cPhone = org.phone || '+91 00000 00000';
+    const cName = org.name || '';
+    const cAddress = org.address;
+    const cGst = org.gst_number;
+    const cPhone = org.phone;
 
     return (
         <div>
@@ -129,9 +129,9 @@ const QuotationPrint = () => {
                     </div>
                     <div className="text-right text-sm text-slate-600 space-y-0.5">
                         <p className="font-bold text-slate-900 text-base">{cName}</p>
-                        <p className="whitespace-pre-line">{cAddress}</p>
-                        <p>GST: {cGst}</p>
-                        <p>Phone: {cPhone}</p>
+                        {cAddress && <p className="whitespace-pre-line">{cAddress}</p>}
+                        {cGst && <p>GST: {cGst}</p>}
+                        {cPhone && <p>Phone: {cPhone}</p>}
                     </div>
                 </div>
 
@@ -147,7 +147,7 @@ const QuotationPrint = () => {
                     <div className="text-right text-sm text-slate-600 space-y-1.5">
                         <div><span className="text-slate-400 mr-2">Date:</span><span className="font-semibold text-slate-800">{fmtD(quote.created_at)}</span></div>
                         <div><span className="text-slate-400 mr-2">Valid Until:</span><span className="font-semibold text-slate-800">{fmtD(quote.valid_until)}</span></div>
-                        <div><span className="text-slate-400 mr-2">Project:</span><span className="font-semibold text-slate-800">{project?.title}</span></div>
+                        {project && <div><span className="text-slate-400 mr-2">Project:</span><span className="font-semibold text-slate-800">{project.title}</span></div>}
                         {project?.site_address && <div><span className="text-slate-400 mr-2">Site:</span><span className="text-slate-700">{project.site_address}</span></div>}
                     </div>
                 </div>

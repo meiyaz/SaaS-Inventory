@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Save, Send, Calculator, Plus, X, Search, Trash2 } from 'lucide-react';
 import Select from '../components/ui/Select';
@@ -69,7 +69,7 @@ const QuotationBuilder = ({ isEdit }) => {
     const fetchData = async () => {
         setLoading(true);
         if (isEdit && quoteId) {
-            const { data: quote, error: qErr } = await supabase.from('quotations').select('*, projects(id, title), clients(id, name, company_name)').eq('id', quoteId).single();
+            const { data: quote, error: qErr } = await db.from('quotations').select('*, projects(id, title), clients(id, name, company_name)').eq('id', quoteId).single();
             if (quote) {
                 setQuoteNumber(quote.quote_number);
                 setStatus(quote.status || 'DRAFT');
@@ -85,13 +85,13 @@ const QuotationBuilder = ({ isEdit }) => {
                 setTerms(quote.terms_and_conditions || DEFAULT_TERMS);
                 setNotes(quote.notes || '');
                 // load clients
-                const { data: cData } = await supabase.from('clients').select('id, name, company_name').order('company_name');
+                const { data: cData } = await db.from('clients').select('id, name, company_name').order('company_name');
                 setClients(cData || []);
             }
         } else if (projectId) {
             const [projRes, bomRes] = await Promise.all([
-                supabase.from('projects').select('*, clients(id, name, company_name, gst_number, address, phone, email)').eq('id', projectId).single(),
-                supabase.from('project_bom').select('*, products(name, sku, selling_price, tax_rate)').eq('project_id', projectId).order('created_at'),
+                db.from('projects').select('*, clients(id, name, company_name, gst_number, address, phone, email)').eq('id', projectId).single(),
+                db.from('project_bom').select('*, products(name, sku, selling_price, tax_rate)').eq('project_id', projectId).order('created_at'),
             ]);
             if (projRes.data) {
                 setProject(projRes.data);
@@ -110,12 +110,12 @@ const QuotationBuilder = ({ isEdit }) => {
             }
         } else {
             // Standalone mode: load clients
-            const { data } = await supabase.from('clients').select('id, name, company_name').order('company_name');
+            const { data } = await db.from('clients').select('id, name, company_name').order('company_name');
             setClients(data || []);
         }
 
         // Load products for manual picking
-        const pRes = await supabase.from('products').select('id, name, sku, selling_price').order('name');
+        const pRes = await db.from('products').select('id, name, sku, selling_price').order('name');
         setAvailableProducts(pRes.data || []);
 
         setLoading(false);
@@ -130,7 +130,7 @@ const QuotationBuilder = ({ isEdit }) => {
         }
 
         try {
-            const { data, error: err } = await supabase.from('clients').insert([newClientData]).select().single();
+            const { data, error: err } = await db.from('clients').insert([newClientData]).select().single();
             if (err) throw err;
             setClients(prev => [...prev, data]);
             setClientId(data.id);
@@ -203,11 +203,11 @@ const QuotationBuilder = ({ isEdit }) => {
 
             let savedData;
             if (isEdit && quoteId) {
-                const { data, error: err } = await supabase.from('quotations').update(payload).eq('id', quoteId).select().single();
+                const { data, error: err } = await db.from('quotations').update(payload).eq('id', quoteId).select().single();
                 if (err) throw err;
                 savedData = data;
             } else {
-                const { data, error: err } = await supabase.from('quotations').insert([payload]).select().single();
+                const { data, error: err } = await db.from('quotations').insert([payload]).select().single();
                 if (err) throw err;
                 savedData = data;
             }

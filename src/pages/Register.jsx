@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '../supabase';
-import { Building2, Mail, Lock, Phone, MapPin, FileText, Globe, ArrowRight, Package, ChevronDown } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { db } from '../database';
+import { useAuth } from '../context/AuthContext';
+import AuthCard from '../components/ui/AuthCard';
+import CodeForm from '../components/ui/CodeForm';
+import { Building2, Mail, Lock, Phone, MapPin, FileText, Globe, ArrowRight, Package } from 'lucide-react';
 
 const inputCls = "block w-full pl-11 bg-white border border-slate-300 rounded-xl py-2.5 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all sm:text-sm";
 
@@ -21,7 +24,10 @@ const Register = () => {
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
-    const [step, setStep] = useState(1); // 1=account, 2=company
+    const { user, confirmed, orgId, register, login, sendCode, confirmEmail, refresh, logout } = useAuth();
+    const [confirming, setConfirming] = useState(false);
+    const sent = useRef(false);
+    const step = user ? 2 : 1; // 1=account, 2=company
     const [formData, setFormData] = useState({
         // Step 1
         email: '',
@@ -37,58 +43,66 @@ const Register = () => {
 
     const set = (key) => (e) => setFormData(f => ({ ...f, [key]: e.target.value }));
 
-    const handleNext = (e) => {
+    // Signs in, and opens the workspace if someone invited this email
+    const signIn = async () => {
+        const problem = user ? null : await login(formData.email, formData.password);
+        if (problem) return problem;
+        const workspace = await refresh();
+        if (workspace?.orgId) navigate('/dashboard');
+    };
+
+    const handleNext = async (e) => {
         e.preventDefault();
-        setStep(2);
+        setLoading(true);
+        setError('');
+        let problem = await register(formData.email, formData.password);
+        if (!problem) problem = await signIn();
+        if (problem?.code === 'email_not_confirmed') {
+            problem = await sendCode(formData.email, 'email-verification');
+            if (!problem) setConfirming(true);
+        }
+        if (problem) setError(problem.message);
+        setLoading(false);
     };
 
     const handleRegister = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError('');
-
-        try {
-            const { data: authData, error: authError } = await supabase.auth.signUp({
-                email: formData.email,
-                password: formData.password,
-            });
-            if (authError) throw authError;
-
-            await new Promise(r => setTimeout(r, 1000));
-            const { data: { session } } = await supabase.auth.getSession();
-            const user = session?.user || authData?.user;
-            if (!user) throw new Error("Failed to register user. Please try again.");
-
-            const newOrgId = crypto.randomUUID();
-
-            const { error: orgError } = await supabase.from('organizations').insert([{
-                id: newOrgId,
-                name: formData.companyName,
-                phone: formData.phone,
-                address: formData.address || null,
-                location_url: formData.locationUrl || null,
-                gst_number: formData.gstNumber || null,
-                website: formData.website || null,
-                billing_email: formData.email,
-            }]);
-
-            if (orgError) throw new Error("Failed to create workspace. Please contact support.");
-
-            await supabase.from('organization_members').insert([{
-                organization_id: newOrgId,
-                user_id: user.id,
-                role: 'ADMIN'
-            }]);
-
-            navigate('/dashboard');
-        } catch (err) {
-            console.error("Registration Error:", err);
-            setError(err.message || 'An error occurred during registration.');
-            setStep(1);
-        } finally {
+        const { error: createError } = await db.rpc('create_workspace', {
+            p_name: formData.companyName,
+            p_phone: formData.phone,
+            p_address: formData.address || null,
+            p_location_url: formData.locationUrl || null,
+            p_gst_number: formData.gstNumber || null,
+            p_website: formData.website || null,
+        });
+        if (createError) {
+            setError(createError.message);
             setLoading(false);
+            return;
         }
+        await refresh();
+        navigate('/dashboard');
     };
+
+    // Signed in, but the email was never confirmed
+    useEffect(() => {
+        if (!user || confirmed || sent.current) return;
+        sent.current = true;
+        sendCode(user.email, 'email-verification');
+    }, [user, confirmed]);
+
+    if (user && orgId) return <Navigate to="/dashboard" replace />;
+
+    if (user ? !confirmed : confirming) {
+        const email = user?.email || formData.email;
+        return (
+            <AuthCard title="Confirm your email" subtitle="Then you can add your company.">
+                <CodeForm email={email} action="Confirm" onCode={async (code) => (await confirmEmail(email, code)) || signIn()} onResend={() => sendCode(email, 'email-verification')} />
+            </AuthCard>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
@@ -105,7 +119,7 @@ const Register = () => {
                     {step === 1 ? (
                         <>Already have one?{' '}<button onClick={() => navigate('/login')} className="font-semibold text-blue-600 hover:text-blue-500">Sign in</button></>
                     ) : (
-                        <span className="text-slate-400">This info will appear on quotes and invoices</span>
+                        <span className="text-slate-400">Signed in as {user.email}. If your company uses this already, ask its admin to invite this email.</span>
                     )}
                 </p>
 
@@ -128,15 +142,15 @@ const Register = () => {
 
                     {step === 1 ? (
                         <form className="space-y-5" onSubmit={handleNext}>
-                            <Field icon={Mail} label="Admin Email" required>
+                            <Field icon={Mail} label="Your email" required>
                                 <input type="email" required value={formData.email} onChange={set('email')} className={inputCls} placeholder="admin@yourcompany.com" />
                             </Field>
-                            <Field icon={Lock} label="Admin Password" required>
-                                <input type="password" required minLength={6} value={formData.password} onChange={set('password')} className={inputCls} placeholder="At least 6 characters" />
+                            <Field icon={Lock} label="Password" required>
+                                <input type="password" required minLength={8} autoComplete="new-password" value={formData.password} onChange={set('password')} className={inputCls} placeholder="At least 8 characters" />
                             </Field>
-                            <button type="submit"
-                                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-sm group">
-                                Next: Company Profile <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                            <button type="submit" disabled={loading}
+                                className="w-full flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-sm group disabled:opacity-70">
+                                {loading ? 'One moment...' : 'Next'} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                             </button>
                         </form>
                     ) : (
@@ -170,9 +184,9 @@ const Register = () => {
                             </Field>
 
                             <div className="flex gap-3 pt-2">
-                                <button type="button" onClick={() => setStep(1)}
+                                <button type="button" onClick={logout}
                                     className="flex-1 py-3 px-4 rounded-xl text-sm font-bold text-slate-600 border border-slate-300 hover:bg-slate-50 transition-colors">
-                                    Back
+                                    Sign out
                                 </button>
                                 <button type="submit" disabled={loading}
                                     className="flex-1 flex justify-center items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors disabled:opacity-70 disabled:cursor-not-allowed">

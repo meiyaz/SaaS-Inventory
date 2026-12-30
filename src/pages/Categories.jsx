@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { Plus, Edit, Trash2, Tag } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import ConfirmModal from '../components/ui/ConfirmModal';
@@ -23,7 +23,7 @@ const Categories = () => {
 
     const fetchCategories = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('categories')
             .select('*')
             .order('name');
@@ -51,9 +51,9 @@ const Categories = () => {
 
         try {
             if (editingId) {
-                await supabase.from('categories').update(formData).eq('id', editingId);
+                await db.from('categories').update(formData).eq('id', editingId);
             } else {
-                await supabase.from('categories').insert([formData]);
+                await db.from('categories').insert([formData]);
             }
             setIsFormOpen(false);
             fetchCategories();
@@ -70,7 +70,7 @@ const Categories = () => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                await supabase.from('categories').delete().eq('id', id);
+                await db.from('categories').delete().eq('id', id);
                 fetchCategories();
             },
         });

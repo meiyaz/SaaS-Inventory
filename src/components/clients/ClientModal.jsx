@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../supabase';
+import { db } from '../../database';
 import { X, MapPin } from 'lucide-react';
 
 const ClientModal = ({ isOpen, onClose, client }) => {
@@ -55,13 +55,13 @@ const ClientModal = ({ isOpen, onClose, client }) => {
             let resultError;
 
             if (isEditing) {
-                const { error: updateError } = await supabase
+                const { error: updateError } = await db
                     .from('clients')
                     .update(dataToSave)
                     .eq('id', client.id);
                 resultError = updateError;
             } else {
-                const { error: insertError } = await supabase
+                const { error: insertError } = await db
                     .from('clients')
                     .insert([dataToSave]);
                 resultError = insertError;
@@ -72,7 +72,7 @@ const ClientModal = ({ isOpen, onClose, client }) => {
             onClose(true); // Close and refresh
         } catch (err) {
             console.error(err);
-            setError('Failed to save client. Does the table exist in Supabase? (' + err.message + ')');
+            setError('The client could not be saved. (' + err.message + ')');
         } finally {
             setLoading(false);
         }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { History, Search, Download, Printer, Clock, FileText } from 'lucide-react';
 import { downloadCsv, printTable } from '../utils/exportCsv';
 import Select from '../components/ui/Select';
@@ -75,7 +75,7 @@ const BillingLogs = () => {
 
     const fetchLogs = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('audit_logs')
             .select(`*`)
             .in('table_name', ['quotations', 'invoices', 'expenses'])

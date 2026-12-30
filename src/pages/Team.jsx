@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useAuth } from '../context/AuthContext';
-import { Users, UserPlus, Shield, X, Mail, Lock, Building, CheckCircle2, Ban, Edit } from 'lucide-react';
+import { Users, UserPlus, Shield, X, Mail, CheckCircle2, Ban, Edit } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import Select from '../components/ui/Select';
 
@@ -16,11 +16,8 @@ const Team = () => {
     const [success, setSuccess] = useState(false);
     const [editingMember, setEditingMember] = useState(null);
 
-    const [newUser, setNewUser] = useState({
-        email: '',
-        password: '',
-        role: 'TECHNICIAN'
-    });
+    const [invites, setInvites] = useState([]);
+    const [newUser, setNewUser] = useState({ email: '', role: 'TECHNICIAN' });
 
     // Managers cannot create other Managers
     const availableRoles = role === 'ADMIN' ? ['MANAGER', 'TECHNICIAN'] : ['TECHNICIAN'];
@@ -31,7 +28,7 @@ const Team = () => {
 
     const fetchMembers = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('organization_members')
             .select('user_id, role, created_at, is_active, assigned_manager_id, users!organization_members_user_id_fkey(email)')
             .eq('organization_id', orgId)
@@ -41,8 +38,15 @@ const Team = () => {
             console.error("Error fetching team:", error);
         }
 
+        const { data: waiting } = await db.from('team_invites').select('id, email, role').order('created_at');
         setMembers(data || []);
+        setInvites(waiting || []);
         setLoading(false);
+    };
+
+    const takeBack = async (id) => {
+        await db.from('team_invites').delete().eq('id', id);
+        fetchMembers();
     };
 
     const handleInvite = async (e) => {
@@ -51,29 +55,13 @@ const Team = () => {
         setAdding(true);
 
         try {
-            if (newUser.password.length < 6) throw new Error("Password must be at least 6 characters.");
-
-            // Call the secure Postgres RPC function 
-            const { error: rpcError } = await supabase.rpc('add_team_member', {
-                p_email: newUser.email,
-                p_password: newUser.password,
-                p_role: newUser.role,
-                p_org_id: orgId
-            });
-
-            if (rpcError) throw new Error(rpcError.message);
+            const { error: inviteError } = await db.rpc('invite_member', { p_email: newUser.email, p_role: newUser.role });
+            if (inviteError) throw new Error(inviteError.message);
 
             setSuccess(true);
-            setNewUser({ email: '', password: '', role: 'TECHNICIAN' });
             fetchMembers();
-
-            setTimeout(() => {
-                setSuccess(false);
-                setShowModal(false);
-            }, 2000);
-
         } catch (err) {
-            setError(err.message || "Failed to create user. Ensure the email is not already registered.");
+            setError(err.message || "The invite could not be saved.");
         } finally {
             setAdding(false);
         }
@@ -84,7 +72,7 @@ const Team = () => {
         setAdding(true);
         setError(null);
         try {
-            const { error: updateError } = await supabase
+            const { error: updateError } = await db
                 .from('organization_members')
                 .update({
                     role: editingMember.role,
@@ -140,7 +128,7 @@ const Team = () => {
                         <Users className="w-6 h-6 mr-2 text-indigo-600" />
                         Team Directory
                     </h2>
-                    <p className="text-slate-500 text-sm mt-1">Manage organization members and provision operational accounts.</p>
+                    <p className="text-slate-500 text-sm mt-1">Invite people, and decide what they can do.</p>
                 </div>
                 <div className="flex gap-3">
                     {role === 'ADMIN' && (
@@ -149,7 +137,7 @@ const Team = () => {
                         </button>
                     )}
                     {(role === 'ADMIN' || role === 'MANAGER') && (
-                        <button onClick={() => setShowModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center shadow-sm transition-colors">
+                        <button onClick={() => { setNewUser({ email: '', role: 'TECHNICIAN' }); setError(null); setSuccess(false); setShowModal(true); }} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center shadow-sm transition-colors">
                             <UserPlus className="w-4 h-4 mr-2" /> Add Member
                         </button>
                     )}
@@ -256,7 +244,7 @@ const Team = () => {
                                                     type="button"
                                                     onClick={async () => {
                                                         const newStatus = m.is_active === false ? true : false;
-                                                        await supabase
+                                                        await db
                                                             .from('organization_members')
                                                             .update({ is_active: newStatus })
                                                             .eq('organization_id', orgId)
@@ -288,14 +276,29 @@ const Team = () => {
                 </table>
             </div>
 
+            {invites.length > 0 && (
+                <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+                    <h3 className="font-bold text-slate-800">Waiting to sign up</h3>
+                    <p className="text-sm text-slate-500 mt-1">They join when they sign up at <span className="font-medium text-slate-700 select-all">{window.location.origin}/register</span> with this email.</p>
+                    <ul className="mt-4 divide-y divide-slate-100">
+                        {invites.map(i => (
+                            <li key={i.id} className="py-3 flex items-center justify-between gap-4 text-sm">
+                                <span className="font-medium text-slate-800 break-all">{i.email}<span className="ml-3 text-xs font-bold text-slate-500">{i.role}</span></span>
+                                {role === 'ADMIN' && <button type="button" onClick={() => takeBack(i.id)} className="font-semibold text-red-600 hover:text-red-700">Take back</button>}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+
             {/* Invite Modal */}
             {showModal && (
                 <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
                         <div className="p-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/80">
                             <div>
-                                <h3 className="font-extrabold text-slate-800 text-base">Provision New Account</h3>
-                                <p className="text-xs text-slate-500 font-medium mt-0.5">Securely generate credentials for your staff.</p>
+                                <h3 className="font-extrabold text-slate-800 text-base">Invite someone</h3>
+                                <p className="text-xs text-slate-500 font-medium mt-0.5">They choose their own password.</p>
                             </div>
                             <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-700 bg-white shadow-sm border border-slate-200 rounded-md p-1 transition-colors">
                                 <X className="w-4 h-4" />
@@ -305,11 +308,13 @@ const Team = () => {
                         <div className="p-6">
                             {success ? (
                                 <div className="text-center py-6">
-                                    <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 scale-110 animate-pulse">
+                                    <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4">
                                         <CheckCircle2 className="w-8 h-8" />
                                     </div>
-                                    <h4 className="font-bold text-lg text-slate-800">Account Provisioned!</h4>
-                                    <p className="text-sm text-slate-500 mt-2">The credentials are now active.</p>
+                                    <h4 className="font-bold text-lg text-slate-800 break-all">{newUser.email} is invited</h4>
+                                    <p className="text-sm text-slate-500 mt-2">No email is sent, so tell them to open this page and sign up with that email:</p>
+                                    <p className="mt-3 text-sm font-semibold text-indigo-700 break-all select-all">{window.location.origin}/register</p>
+                                    <button type="button" onClick={() => setShowModal(false)} className="mt-6 px-6 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700">Done</button>
                                 </div>
                             ) : (
                                 <form onSubmit={handleInvite} className="space-y-4">
@@ -322,16 +327,6 @@ const Team = () => {
                                                 <Mail className="h-4 w-4 text-slate-400" />
                                             </div>
                                             <input required type="email" value={newUser.email} onChange={e => setNewUser({ ...newUser, email: e.target.value })} className="block w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500" placeholder="technician@company.com" />
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Temporary Password</label>
-                                        <div className="relative">
-                                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                <Lock className="h-4 w-4 text-slate-400" />
-                                            </div>
-                                            <input required minLength={6} type="password" value={newUser.password} onChange={e => setNewUser({ ...newUser, password: e.target.value })} className="block w-full pl-10 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Minimum 6 characters" />
                                         </div>
                                     </div>
 
@@ -352,7 +347,7 @@ const Team = () => {
                                             Cancel
                                         </button>
                                         <button type="submit" disabled={adding} className="flex-1 px-4 py-2.5 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700 flex items-center justify-center transition-colors disabled:opacity-70">
-                                            {adding ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : 'Provision Account'}
+                                            {adding ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : 'Invite'}
                                         </button>
                                     </div>
                                 </form>

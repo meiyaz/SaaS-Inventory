@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Upload, FileText, Download, CheckCircle2, XCircle, AlertTriangle, Loader2 } from 'lucide-react';
 import { taxRate } from '../utils/quoteTotals';
@@ -92,7 +92,7 @@ const ProductImport = () => {
                 min_stock_alert: Number(row.min_stock_alert) || 5,
                 description: row.description || null,
             };
-            const { error } = await supabase.from('products').upsert([payload], { onConflict: 'sku' });
+            const { error } = await db.from('products').upsert([payload], { onConflict: 'organization_id,sku' });
             res.push({ sku: row.sku, ok: !error, msg: error ? error.message : 'Imported successfully' });
         }
         setResults(res);

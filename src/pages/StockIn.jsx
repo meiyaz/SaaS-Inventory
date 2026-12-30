@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { ArrowDownToLine, Package, Filter, Save, Search } from 'lucide-react';
 import Select from '../components/ui/Select';
 import { useToast } from '../context/ToastContext';
@@ -24,7 +24,7 @@ const StockIn = () => {
 
     const fetchProducts = async () => {
         setLoading(true);
-        const { data } = await supabase
+        const { data } = await db
             .from('products')
             .select('id, name, sku, base_price, current_stock')
             .order('name');
@@ -51,13 +51,12 @@ const StockIn = () => {
         if (!selectedProduct || !quantity || quantity <= 0) return;
 
         setSubmitting(true);
-        setSuccessMsg('');
 
         try {
-            const { data: { user } } = await supabase.auth.getUser();
+            const { data: { user } } = await db.auth.getUser();
 
             const qtyInt = parseInt(quantity);
-            const { error: logError } = await supabase
+            const { error: logError } = await db
                 .from('stock_transactions')
                 .insert([{
                     product_id: selectedProduct,
@@ -74,7 +73,7 @@ const StockIn = () => {
             const prod = products.find(p => p.id === selectedProduct);
             const newTotal = (prod.current_stock || 0) + qtyInt;
 
-            const { error: updateError } = await supabase
+            const { error: updateError } = await db
                 .from('products')
                 .update({ current_stock: newTotal })
                 .eq('id', selectedProduct);
@@ -91,7 +90,7 @@ const StockIn = () => {
 
         } catch (err) {
             console.error(err);
-            toast('Failed to process inward stock entry. Run init_schema SQL.', 'error');
+            toast('The stock could not be saved. Try again.', 'error');
         } finally {
             setSubmitting(false);
         }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Trash2, ClipboardList, Package, Save, AlertCircle, Calculator } from 'lucide-react';
 import Select from '../components/ui/Select';
@@ -41,17 +41,17 @@ const BOM = () => {
     }, [projectId]);
 
     const fetchProject = async () => {
-        const { data } = await supabase.from('projects').select('*, clients(*)').eq('id', projectId).single();
+        const { data } = await db.from('projects').select('*, clients(*)').eq('id', projectId).single();
         setProject(data);
     };
 
     const fetchBOM = async () => {
-        const { data } = await supabase.from('project_bom').select('*, products(*)').eq('project_id', projectId).order('created_at');
+        const { data } = await db.from('project_bom').select('*, products(*)').eq('project_id', projectId).order('created_at');
         setBomItems(data || []);
     };
 
     const fetchProducts = async () => {
-        const { data } = await supabase.from('products').select('id, name, sku, selling_price, current_stock').order('name');
+        const { data } = await db.from('products').select('id, name, sku, selling_price, current_stock').order('name');
         setProducts(data || []);
         setLoading(false); // Set loading to false after all data is fetched
     };
@@ -72,7 +72,7 @@ const BOM = () => {
         setSaving(true);
         setError('');
 
-        const { error: err } = await supabase.from('project_bom').insert([{
+        const { error: err } = await db.from('project_bom').insert([{
             project_id: projectId,
             product_id: selectedProduct,
             quantity: parseInt(quantity),
@@ -87,7 +87,7 @@ const BOM = () => {
             setQuantity(1);
             setUnitSellPrice('');
             setNotes('');
-            fetchData();
+            fetchBOM();
         }
         setSaving(false);
     };
@@ -98,8 +98,8 @@ const BOM = () => {
             confirmLabel: 'Remove',
             danger: true,
             onConfirm: async () => {
-                await supabase.from('project_bom').delete().eq('id', id);
-                fetchData();
+                await db.from('project_bom').delete().eq('id', id);
+                fetchBOM();
             },
         });
     };

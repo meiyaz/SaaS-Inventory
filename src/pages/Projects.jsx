@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import { FolderKanban, Plus, Search, ChevronRight, Building2, Calendar, User, ClipboardList } from 'lucide-react';
 import ProjectModal from '../components/projects/ProjectModal';
@@ -29,7 +29,7 @@ const Projects = () => {
 
     const fetchProjects = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('projects')
             .select(`*, clients(name, company_name)`)
             .order('created_at', { ascending: false });

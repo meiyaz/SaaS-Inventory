@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Edit, Trash2, ChevronRight } from 'lucide-react';
 import ClientModal from '../components/clients/ClientModal';
@@ -20,7 +20,7 @@ const Clients = () => {
 
     const fetchClients = async () => {
         setLoading(true);
-        const { data, error } = await supabase.from('clients').select('*').order('created_at', { ascending: false });
+        const { data, error } = await db.from('clients').select('*').order('created_at', { ascending: false });
         if (error) console.error('Error fetching clients:', error);
         setClients(data || []);
         setLoading(false);
@@ -39,7 +39,7 @@ const Clients = () => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                const { error } = await supabase.from('clients').delete().eq('id', id);
+                const { error } = await db.from('clients').delete().eq('id', id);
                 if (!error) setClients(clients.filter(c => c.id !== id));
                 else toast('Failed to delete client.', 'error');
             },

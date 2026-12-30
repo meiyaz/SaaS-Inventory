@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../supabase';
+import { db } from '../../database';
 import { X, PackagePlus } from 'lucide-react';
 import { taxRate } from '../../utils/quoteTotals';
 
@@ -54,7 +54,7 @@ const ProductModal = ({ isOpen, onClose, product, categories, suppliers }) => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setSaving(true);
+        setLoading(true);
         setError('');
 
         try {
@@ -72,13 +72,13 @@ const ProductModal = ({ isOpen, onClose, product, categories, suppliers }) => {
             let resultError;
 
             if (isEditing) {
-                const { error: updateError } = await supabase
+                const { error: updateError } = await db
                     .from('products')
                     .update(payload)
                     .eq('id', product.id);
                 resultError = updateError;
             } else {
-                const { error: insertError } = await supabase
+                const { error: insertError } = await db
                     .from('products')
                     .insert([payload]);
                 resultError = insertError;
@@ -89,7 +89,7 @@ const ProductModal = ({ isOpen, onClose, product, categories, suppliers }) => {
             onClose(true); // Close and refresh
         } catch (err) {
             console.error(err);
-            setError('Failed to save product. Does the "products" table exist with all listed columns? (' + err.message + ')');
+            setError(err.code === '23505' ? 'You have a product with this SKU already.' : 'The product could not be saved. ' + err.message);
         } finally {
             setLoading(false);
         }

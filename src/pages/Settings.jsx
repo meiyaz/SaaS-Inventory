@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Settings2, Building2, Save, Key, Bell, Palette, CreditCard, CheckCircle2, Shield } from 'lucide-react';
-import { supabase } from '../supabase';
+import { Link } from 'react-router-dom';
+import { db } from '../database';
 import { useAuth } from '../context/AuthContext';
 import Select from '../components/ui/Select';
 
@@ -31,7 +32,7 @@ const Settings = () => {
 
     useEffect(() => {
         if (orgId) {
-            supabase.from('organizations')
+            db.from('organizations')
                 .select('role_settings, name, phone, address, location_url, gst_number, website, billing_email')
                 .eq('id', orgId).single()
                 .then(({ data }) => {
@@ -56,7 +57,7 @@ const Settings = () => {
     });
 
     const handleSaveCompany = async () => {
-        await supabase.from('organizations').update({
+        await db.from('organizations').update({
             name: company.name,
             phone: company.phone,
             address: company.address,
@@ -76,7 +77,7 @@ const Settings = () => {
     };
 
     const handleSavePermissions = async () => {
-        await supabase.from('organizations').update({ role_settings: roleSettings }).eq('id', orgId);
+        await db.from('organizations').update({ role_settings: roleSettings }).eq('id', orgId);
         setSaved(true);
         setTimeout(() => setSaved(false), 2500);
     };
@@ -300,7 +301,7 @@ const Settings = () => {
                         <div className="space-y-5">
                             <h3 className="font-bold text-slate-800 text-base">Notification Settings</h3>
                             <p className="text-xs text-slate-400 bg-slate-50 border border-slate-200 rounded-lg p-3">
-                                Email notifications require backend function configuration in Supabase. These toggles control which events are tracked in the UI.
+                                The app does not send these emails yet. Your choices are kept for when it does.
                             </p>
                             {[
                                 { label: 'Low Stock Alert', sub: 'When a product falls below its minimum threshold', key: 'lowStock' },
@@ -330,12 +331,9 @@ const Settings = () => {
                         <div className="space-y-5">
                             <h3 className="font-bold text-slate-800 text-base">Security Settings</h3>
                             <div className="p-4 bg-blue-50 border border-blue-100 rounded-lg">
-                                <p className="text-sm font-semibold text-blue-800 mb-1">Authentication via Supabase</p>
-                                <p className="text-xs text-blue-600">Password changes, MFA, and session management are handled in the Supabase Auth dashboard.</p>
-                                <a href="https://supabase.com" target="_blank" rel="noreferrer"
-                                    className="inline-block mt-2 text-xs font-semibold text-blue-600 underline hover:text-blue-800">
-                                    Open Supabase Dashboard →
-                                </a>
+                                <p className="text-sm font-semibold text-blue-800 mb-1">Your password</p>
+                                <p className="text-xs text-blue-600">We email you a code, and you choose a new password.</p>
+                                <Link to="/forgot-password" className="inline-block mt-2 text-xs font-semibold text-blue-600 underline hover:text-blue-800">Change password</Link>
                             </div>
                             {[
                                 { label: 'Session Timeout', sub: 'Enforce logout after inactivity', key: 'sessionTimeout', default: '60' },

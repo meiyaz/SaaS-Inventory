@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { BarChart3, TrendingUp, ShieldCheck, Package, FolderKanban, Download, FileText } from 'lucide-react';
 import { downloadCsv } from '../utils/exportCsv';
 import {
@@ -43,11 +43,11 @@ const Reports = () => {
     const fetchAll = async () => {
         setLoading(true);
         const [pRes, qRes, aRes, sRes, tRes] = await Promise.all([
-            supabase.from('projects').select('id, title, project_code, status, contract_value, created_at, clients(company_name, name)').order('created_at', { ascending: false }),
-            supabase.from('quotations').select('id, quote_number, status, grand_total, created_at, projects(title, clients(company_name, name))').order('created_at', { ascending: false }),
-            supabase.from('amc_contracts').select('id, contract_number, status, annual_value, start_date, end_date, clients(company_name, name)').order('end_date'),
-            supabase.from('products').select('id, sku, name, current_stock, min_stock_alert, selling_price'),
-            supabase.from('stock_transactions').select('quantity, unit_cost').eq('transaction_type', 'IN'),
+            db.from('projects').select('id, title, project_code, status, contract_value, created_at, clients(company_name, name)').order('created_at', { ascending: false }),
+            db.from('quotations').select('id, quote_number, status, grand_total, created_at, projects(title, clients(company_name, name))').order('created_at', { ascending: false }),
+            db.from('amc_contracts').select('id, contract_number, status, annual_value, start_date, end_date, clients(company_name, name)').order('end_date'),
+            db.from('products').select('id, sku, name, current_stock, min_stock_alert, selling_price'),
+            db.from('stock_transactions').select('quantity, unit_cost').eq('transaction_type', 'IN'),
         ]);
         setData({
             projects: pRes.data || [],

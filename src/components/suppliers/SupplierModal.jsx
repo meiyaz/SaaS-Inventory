@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../supabase';
+import { db } from '../../database';
 import { X, Building2 } from 'lucide-react';
 
 const SupplierModal = ({ isOpen, onClose, supplier }) => {
@@ -56,13 +56,13 @@ const SupplierModal = ({ isOpen, onClose, supplier }) => {
             let resultError;
 
             if (isEditing) {
-                const { error: updateError } = await supabase
+                const { error: updateError } = await db
                     .from('suppliers')
                     .update(dataToSave)
                     .eq('id', supplier.id);
                 resultError = updateError;
             } else {
-                const { error: insertError } = await supabase
+                const { error: insertError } = await db
                     .from('suppliers')
                     .insert([dataToSave]);
                 resultError = insertError;
@@ -73,7 +73,7 @@ const SupplierModal = ({ isOpen, onClose, supplier }) => {
             onClose(true); // Close and refresh
         } catch (err) {
             console.error(err);
-            setError('Failed to save supplier. Does the "suppliers" table exist in Supabase? (' + err.message + ')');
+            setError('The supplier could not be saved. (' + err.message + ')');
         } finally {
             setLoading(false);
         }

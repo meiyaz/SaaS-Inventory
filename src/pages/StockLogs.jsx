@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { History, Search, ArrowDownToLine, ArrowUpRight, ArrowLeftRight, Clock, Download, Printer } from 'lucide-react';
 import { downloadCsv, printTable } from '../utils/exportCsv';
 import Select from '../components/ui/Select';
@@ -41,7 +41,7 @@ const StockLogs = () => {
 
     const fetchLogs = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('stock_transactions')
             .select(`
         *,

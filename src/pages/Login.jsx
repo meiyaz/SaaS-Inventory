@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Mail, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import AuthCard from '../components/ui/AuthCard';
+import CodeForm from '../components/ui/CodeForm';
 
 export const Login = () => {
     const [email, setEmail] = useState('');
@@ -9,22 +11,39 @@ export const Login = () => {
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
     const navigate = useNavigate();
-    const { login } = useAuth();
+    const [unconfirmed, setUnconfirmed] = useState(false);
+    const { login, sendCode, confirmEmail, refresh } = useAuth();
 
     const handleLogin = async (e) => {
         e.preventDefault();
         setLoading(true);
         setError('');
 
-        const { error: authError } = await login(email, password);
-
-        if (authError) {
-            setError(authError.message || 'Failed to authenticate.');
-            setLoading(false);
-        } else {
-            navigate('/dashboard');
+        const problem = await signIn();
+        if (problem?.code === 'email_not_confirmed') {
+            const notSent = await sendCode(email, 'email-verification');
+            if (!notSent) return setUnconfirmed(true);
+            setError(notSent.message);
+        } else if (problem) {
+            setError(problem.message);
         }
+        setLoading(false);
     };
+
+    const signIn = async () => {
+        const problem = await login(email, password);
+        if (problem) return problem;
+        await refresh();
+        navigate('/dashboard');
+    };
+
+    if (unconfirmed) {
+        return (
+            <AuthCard title="Confirm your email" subtitle="You only do this once.">
+                <CodeForm email={email} action="Confirm and sign in" onCode={async (code) => (await confirmEmail(email, code)) || signIn()} onResend={() => sendCode(email, 'email-verification')} />
+            </AuthCard>
+        );
+    }
 
     return (
         <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -91,7 +110,10 @@ export const Login = () => {
                             </div>
                         </div>
 
-                        <div className="text-right text-sm">
+                        <div className="flex justify-between text-sm">
+                            <Link to="/register" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+                                Create an account
+                            </Link>
                             <Link to="/forgot-password" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
                                 Forgot password?
                             </Link>

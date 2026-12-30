@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../supabase';
+import { db } from '../../database';
 import { Plus, Edit, Trash2, Tag, X } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import ConfirmModal from '../ui/ConfirmModal';
@@ -24,7 +24,7 @@ const CategoryModal = ({ isOpen, onClose }) => {
 
     const fetchCategories = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('categories')
             .select('*')
             .order('name');
@@ -52,9 +52,9 @@ const CategoryModal = ({ isOpen, onClose }) => {
 
         try {
             if (editingId) {
-                await supabase.from('categories').update(formData).eq('id', editingId);
+                await db.from('categories').update(formData).eq('id', editingId);
             } else {
-                await supabase.from('categories').insert([formData]);
+                await db.from('categories').insert([formData]);
             }
             setHasChanges(true);
             setIsFormOpen(false);
@@ -72,7 +72,7 @@ const CategoryModal = ({ isOpen, onClose }) => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                await supabase.from('categories').delete().eq('id', id);
+                await db.from('categories').delete().eq('id', id);
                 setHasChanges(true);
                 fetchCategories();
             },

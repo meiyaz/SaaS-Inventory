@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { Wallet, Search, Plus, X } from 'lucide-react';
 import { downloadCsv } from '../utils/exportCsv';
 import Select from '../components/ui/Select';
@@ -25,7 +25,7 @@ const Expenses = () => {
 
     const fetchExpenses = async () => {
         setLoading(true);
-        const { data, error } = await supabase.from('expenses').select('*').order('incurred_date', { ascending: false });
+        const { data, error } = await db.from('expenses').select('*').order('incurred_date', { ascending: false });
         if (!error) setExpenses(data || []);
         setLoading(false);
     };
@@ -34,7 +34,7 @@ const Expenses = () => {
         e.preventDefault();
         setSaving(true);
         const uniqueNumber = 'EXP-' + new Date().getFullYear() + '-' + Math.floor(1000 + Math.random() * 9000);
-        const { error } = await supabase.from('expenses').insert([{ ...form, expense_number: uniqueNumber }]);
+        const { error } = await db.from('expenses').insert([{ ...form, expense_number: uniqueNumber }]);
         setSaving(false);
         if (!error) {
             setModalOpen(false);

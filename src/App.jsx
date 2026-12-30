@@ -4,7 +4,6 @@ import Landing from './pages/Landing';
 import Register from './pages/Register';
 import Login from './pages/Login';
 import ForgotPassword from './pages/ForgotPassword';
-import ResetPassword from './pages/ResetPassword';
 import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import Clients from './pages/Clients';
@@ -34,12 +33,13 @@ import AuditLogs from './pages/AuditLogs';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ToastProvider } from './context/ToastContext';
 import NotConnected from './pages/NotConnected';
-import { isConnected } from './supabase';
+import AccountOff from './pages/AccountOff';
+import { isConnected } from './database';
 
 const withDatabase = (page) => (isConnected ? page : <NotConnected />);
 
 const ProtectedRoute = ({ children, requiredPermission, allowedRoles }) => {
-    const { user, role, permissions, loading } = useAuth();
+    const { user, role, orgId, permissions, disabled, loading } = useAuth();
 
     if (loading) {
         return <div className="min-h-screen flex items-center justify-center bg-slate-50"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>;
@@ -48,6 +48,9 @@ const ProtectedRoute = ({ children, requiredPermission, allowedRoles }) => {
     if (!user) {
         return <Navigate to="/login" replace />;
     }
+
+    if (disabled) return <AccountOff />;
+    if (!orgId) return <Navigate to="/register" replace />;
 
     // Role-based fallback (for legacy mapping)
     if (allowedRoles && !allowedRoles.includes(role || 'TECHNICIAN')) {
@@ -75,7 +78,7 @@ function App() {
                         <Route path="/register" element={withDatabase(<Register />)} />
                         <Route path="/login" element={withDatabase(<Login />)} />
                         <Route path="/forgot-password" element={withDatabase(<ForgotPassword />)} />
-                        <Route path="/reset-password" element={withDatabase(<ResetPassword />)} />
+                        <Route path="/reset-password" element={<Navigate to="/forgot-password" replace />} />
 
                         {/* Protected Admin Routes */}
                         <Route

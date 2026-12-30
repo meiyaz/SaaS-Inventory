@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../../supabase';
+import { db } from '../../database';
 import { X, FolderPlus, Trash2 } from 'lucide-react';
 import { useToast } from '../../context/ToastContext';
 import ConfirmModal from '../ui/ConfirmModal';
@@ -23,7 +23,7 @@ const ProjectModal = ({ isOpen, onClose, project }) => {
     });
 
     useEffect(() => {
-        supabase.from('clients').select('id, name, company_name').order('name').then(({ data }) => setClients(data || []));
+        db.from('clients').select('id, name, company_name').order('name').then(({ data }) => setClients(data || []));
         if (project) {
             setForm({
                 title: project.title || '',
@@ -51,6 +51,7 @@ const ProjectModal = ({ isOpen, onClose, project }) => {
 
         const payload = {
             ...form,
+            project_code: form.project_code.trim().toUpperCase() || null,
             client_id: form.client_id || null,
             contract_value: form.contract_value ? parseFloat(form.contract_value) : null,
             start_date: form.start_date || null,
@@ -59,10 +60,10 @@ const ProjectModal = ({ isOpen, onClose, project }) => {
 
         try {
             if (isEditing) {
-                const { error: e } = await supabase.from('projects').update(payload).eq('id', project.id);
+                const { error: e } = await db.from('projects').update(payload).eq('id', project.id);
                 if (e) throw e;
             } else {
-                const { error: e } = await supabase.from('projects').insert([payload]);
+                const { error: e } = await db.from('projects').insert([payload]);
                 if (e) throw e;
             }
             onClose(true);
@@ -79,7 +80,7 @@ const ProjectModal = ({ isOpen, onClose, project }) => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                await supabase.from('projects').delete().eq('id', project.id);
+                await db.from('projects').delete().eq('id', project.id);
                 onClose(true);
             },
         });

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Calculator, Percent, Ruler, FileText, Send } from 'lucide-react';
 import Select from '../components/ui/Select';
@@ -26,15 +26,14 @@ const Pricing = () => {
     const [cablingCostPm, setCablingCostPm] = useState(35);  // ₹35/meter is a typical CCTV coax rate
     const [laborCost, setLaborCost] = useState(0);
     const [otherCost, setOtherCost] = useState(0);
-    const [marginOverride, setMarginOverride] = useState('');  // Optional manual margin % override
 
     useEffect(() => { fetchData(); }, [projectId]);
 
     const fetchData = async () => {
         setLoading(true);
         const [projRes, bomRes] = await Promise.all([
-            supabase.from('projects').select('*, clients(name, company_name)').eq('id', projectId).single(),
-            supabase.from('project_bom').select('*, products(name, sku, base_price, selling_price)').eq('project_id', projectId).order('created_at'),
+            db.from('projects').select('*, clients(name, company_name)').eq('id', projectId).single(),
+            db.from('project_bom').select('*, products(name, sku, base_price, selling_price)').eq('project_id', projectId).order('created_at'),
         ]);
         if (projRes.data) setProject(projRes.data);
         if (!bomRes.error) setBomItems(bomRes.data || []);
@@ -48,7 +47,8 @@ const Pricing = () => {
     const totalBuy = bomItems.reduce((sum, item) => sum + (Number(item.products?.base_price || 0) * item.quantity), 0);
     const totalSell = bomItems.reduce((sum, item) => sum + (Number(item.unit_sell_price || 0) * item.quantity), 0);
 
-    const totalExtras = (Number(cablingMeters) * Number(cablingCostPm)) + Number(laborCost) + Number(otherCost);
+    const cablingTotal = Number(cablingMeters) * Number(cablingCostPm);
+    const totalExtras = cablingTotal + Number(laborCost) + Number(otherCost);
 
     const subTotal = totalSell + totalExtras;
 
@@ -59,7 +59,8 @@ const Pricing = () => {
     const grandTotal = finalBeforeTax + gstAmt;
 
     // Margin = (Final Pre-Tax Revenue - Total Base Cost) / Final Pre-Tax Revenue
-    const marginPct = finalBeforeTax > 0 ? ((finalBeforeTax - totalBuy) / finalBeforeTax) * 100 : 0;
+    const grossProfit = finalBeforeTax - totalBuy;
+    const marginPct = finalBeforeTax > 0 ? (grossProfit / finalBeforeTax) * 100 : 0;
 
     const fmt = (n) => `₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -193,13 +194,13 @@ const Pricing = () => {
                     <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-2.5">
                         <h3 className="font-bold text-slate-800 mb-3 text-sm">Final Price Breakdown</h3>
                         {[
-                            { label: 'BOM Sell Value', value: bomSellValue, style: 'text-slate-700' },
+                            { label: 'BOM Sell Value', value: totalSell, style: 'text-slate-700' },
                             { label: 'Cabling Cost', value: cablingTotal, style: 'text-slate-700' },
-                            { label: 'Labor / Installation', value: laborTotal, style: 'text-slate-700' },
-                            { label: 'Other Charges', value: otherTotal, style: 'text-slate-700' },
+                            { label: 'Labor / Installation', value: Number(laborCost), style: 'text-slate-700' },
+                            { label: 'Other Charges', value: Number(otherCost), style: 'text-slate-700' },
                             { label: 'Sub-Total', value: subTotal, style: 'font-bold text-slate-800', border: true },
                             { label: `Discount (${discountPct}%)`, value: -discountAmt, style: 'text-rose-600' },
-                            { label: 'After Discount', value: afterDiscount, style: 'font-semibold text-slate-800' },
+                            { label: 'After Discount', value: finalBeforeTax, style: 'font-semibold text-slate-800' },
                             { label: `GST @ ${gstRate}%`, value: gstAmt, style: 'text-amber-700' },
                         ].map((row, i) => (
                             <div key={i} className={`flex justify-between items-center py-1.5 ${row.border ? 'border-t border-b border-slate-100 my-1' : ''}`}>
@@ -221,7 +222,7 @@ const Pricing = () => {
                         <div className="grid grid-cols-3 gap-4">
                             <div>
                                 <p className="text-xs text-slate-500">Total Buy Cost</p>
-                                <p className="text-lg font-bold text-slate-800">{fmt(totalBuyCost)}</p>
+                                <p className="text-lg font-bold text-slate-800">{fmt(totalBuy)}</p>
                             </div>
                             <div>
                                 <p className="text-xs text-slate-500">Gross Profit</p>

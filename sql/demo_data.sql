@@ -1,97 +1,11 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- Two example companies. Run it by hand, only on a test database:
+--   node --env-file=.env.local scripts/database.mjs demo you@example.com
+-- It adds you to the first company, if you have signed up and have no workspace yet.
 
-
-DO $$
-DECLARE
-  org1_id UUID := '99999999-0000-0000-0000-000000000001';
-  org2_id UUID := '99999999-0000-0000-0000-000000000002';
-
-  cctv_admin UUID   := '00000000-0000-0000-0000-000000000001';
-  cctv_manager UUID := '00000000-0000-0000-0000-000000000002';
-  cctv_tech UUID    := '00000000-0000-0000-0000-000000000003';
-
-  moto_admin UUID   := '00000000-0000-0000-0000-000000000011';
-  moto_manager UUID := '00000000-0000-0000-0000-000000000012';
-  moto_tech UUID    := '00000000-0000-0000-0000-000000000013';
-
-BEGIN
-
-  INSERT INTO public.organizations (id, name, billing_email, subscription_tier, gst_number, website) 
-  VALUES 
-    (org1_id, 'CCTV Sales & Installation', 'admin@cctv.com', 'PRO', '27AABCU9603R1Z2', 'https://www.cctvsales.com'),
-    (org2_id, 'Moto Spare Parts & Repair', 'admin@motors.com', 'PRO', '29BBBCU1234S1Z8', 'https://www.motoparts.com')
-  ON CONFLICT (id) DO NOTHING;
-
-  DELETE FROM auth.users WHERE email IN (
-    'admin@cctv.com', 'manager@cctv.com', 'technician@cctv.com',
-    'admin@motors.com', 'manager@motors.com', 'technician@motors.com'
-  );
-
-  INSERT INTO auth.users (
-    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at,
-    phone, phone_confirmed_at, confirmation_token, recovery_token, email_change_token_new, email_change
-  ) 
-  VALUES 
-    (cctv_admin, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@cctv.com', crypt('123456', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"email":"admin@cctv.com"}', false, now(), now(), NULL, NULL, '', '', '', ''),
-    (cctv_manager, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'manager@cctv.com', crypt('123456', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"email":"manager@cctv.com"}', false, now(), now(), NULL, NULL, '', '', '', ''),
-    (cctv_tech, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'technician@cctv.com', crypt('123456', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"email":"technician@cctv.com"}', false, now(), now(), NULL, NULL, '', '', '', '')
-  ON CONFLICT (id) DO UPDATE SET 
-    email = EXCLUDED.email, 
-    encrypted_password = EXCLUDED.encrypted_password, 
-    raw_user_meta_data = EXCLUDED.raw_user_meta_data;
-
-  INSERT INTO auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) VALUES 
-    (gen_random_uuid(), cctv_admin::text, cctv_admin, format('{"sub": "%s", "email": "%s", "email_verified": true}', cctv_admin::text, 'admin@cctv.com')::jsonb, 'email', now(), now(), now()),
-    (gen_random_uuid(), cctv_manager::text, cctv_manager, format('{"sub": "%s", "email": "%s", "email_verified": true}', cctv_manager::text, 'manager@cctv.com')::jsonb, 'email', now(), now(), now()),
-    (gen_random_uuid(), cctv_tech::text, cctv_tech, format('{"sub": "%s", "email": "%s", "email_verified": true}', cctv_tech::text, 'technician@cctv.com')::jsonb, 'email', now(), now(), now())
-  ON CONFLICT (provider_id, provider) DO UPDATE SET identity_data = EXCLUDED.identity_data;
-
-  INSERT INTO public.users (id, email, raw_user_meta_data) VALUES
-    (cctv_admin, 'admin@cctv.com', '{"email":"admin@cctv.com"}'),
-    (cctv_manager, 'manager@cctv.com', '{"email":"manager@cctv.com"}'),
-    (cctv_tech, 'technician@cctv.com', '{"email":"technician@cctv.com"}')
-  ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, raw_user_meta_data = EXCLUDED.raw_user_meta_data;
-
-  INSERT INTO public.organization_members (organization_id, user_id, role) VALUES 
-    (org1_id, cctv_admin, 'ADMIN'),
-    (org1_id, cctv_manager, 'MANAGER'),
-    (org1_id, cctv_tech, 'TECHNICIAN')
-  ON CONFLICT (organization_id, user_id) DO UPDATE SET role = EXCLUDED.role;
-
-
-  INSERT INTO auth.users (
-    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, last_sign_in_at, raw_app_meta_data, raw_user_meta_data, is_super_admin, created_at, updated_at,
-    phone, phone_confirmed_at, confirmation_token, recovery_token, email_change_token_new, email_change
-  ) 
-  VALUES 
-    (moto_admin, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'admin@motors.com', crypt('123456', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"email":"admin@motors.com"}', false, now(), now(), NULL, NULL, '', '', '', ''),
-    (moto_manager, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'manager@motors.com', crypt('123456', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"email":"manager@motors.com"}', false, now(), now(), NULL, NULL, '', '', '', ''),
-    (moto_tech, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'technician@motors.com', crypt('123456', gen_salt('bf')), now(), now(), '{"provider":"email","providers":["email"]}', '{"email":"technician@motors.com"}', false, now(), now(), NULL, NULL, '', '', '', '')
-  ON CONFLICT (id) DO UPDATE SET 
-    email = EXCLUDED.email, 
-    encrypted_password = EXCLUDED.encrypted_password, 
-    raw_user_meta_data = EXCLUDED.raw_user_meta_data;
-
-  INSERT INTO auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at) VALUES 
-    (gen_random_uuid(), moto_admin::text, moto_admin, format('{"sub": "%s", "email": "%s", "email_verified": true}', moto_admin::text, 'admin@motors.com')::jsonb, 'email', now(), now(), now()),
-    (gen_random_uuid(), moto_manager::text, moto_manager, format('{"sub": "%s", "email": "%s", "email_verified": true}', moto_manager::text, 'manager@motors.com')::jsonb, 'email', now(), now(), now()),
-    (gen_random_uuid(), moto_tech::text, moto_tech, format('{"sub": "%s", "email": "%s", "email_verified": true}', moto_tech::text, 'technician@motors.com')::jsonb, 'email', now(), now(), now())
-  ON CONFLICT (provider_id, provider) DO UPDATE SET identity_data = EXCLUDED.identity_data;
-
-  INSERT INTO public.users (id, email, raw_user_meta_data) VALUES
-    (moto_admin, 'admin@motors.com', '{"email":"admin@motors.com"}'),
-    (moto_manager, 'manager@motors.com', '{"email":"manager@motors.com"}'),
-    (moto_tech, 'technician@motors.com', '{"email":"technician@motors.com"}')
-  ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, raw_user_meta_data = EXCLUDED.raw_user_meta_data;
-
-  INSERT INTO public.organization_members (organization_id, user_id, role) VALUES 
-    (org2_id, moto_admin, 'ADMIN'),
-    (org2_id, moto_manager, 'MANAGER'),
-    (org2_id, moto_tech, 'TECHNICIAN')
-  ON CONFLICT (organization_id, user_id) DO UPDATE SET role = EXCLUDED.role;
-
-END $$;
-
+INSERT INTO public.organizations (id, name, billing_email, subscription_tier, gst_number, website) VALUES
+  ('99999999-0000-0000-0000-000000000001', 'CCTV Sales & Installation', 'admin@cctv.com', 'PRO', '27AABCU9603R1Z2', 'https://www.cctvsales.com'),
+  ('99999999-0000-0000-0000-000000000002', 'Moto Spare Parts & Repair', 'admin@motors.com', 'PRO', '29BBBCU1234S1Z8', 'https://www.motoparts.com')
+ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.clients (organization_id, id, name, company_name, email, phone) VALUES
   ('99999999-0000-0000-0000-000000000001', '11111111-0000-0000-0000-000000000001', 'Rajesh Sharma', 'SecureTech Ltd', 'rajesh@securetech.com', '+91-98201-11001'),
@@ -156,13 +70,13 @@ ON CONFLICT (id) DO NOTHING;
 INSERT INTO public.expenses (organization_id, id, expense_number, category, reference_type, reference_id, amount, vendor_name, status, notes) VALUES 
   ('99999999-0000-0000-0000-000000000001', gen_random_uuid(), 'EXP-DEMO-001', 'OFFICE', 'GENERAL', null, 25000.00, 'Modern Spaces Coworking', 'PAID', 'Office Rent for October'),
   ('99999999-0000-0000-0000-000000000001', gen_random_uuid(), 'EXP-DEMO-002', 'TRAVEL', 'PROJECT', '77777777-0000-0000-0000-000000000001', 1200.00, 'Uber', 'PAID', 'Travel to Hospital Site for cabling audit')
-ON CONFLICT (expense_number) DO NOTHING;
+ON CONFLICT (organization_id, expense_number) DO NOTHING;
 
 INSERT INTO public.tasks (organization_id, title, description, assigned_to, created_by, status, priority, due_date, project_id, amc_id, billable, billing_amount, comments) VALUES 
-  ('99999999-0000-0000-0000-000000000001', 'City Hospital NVR Setup', 'Install dual 16CH NVR at server room', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'PENDING', 'HIGH', CURRENT_DATE + interval '2 days', '77777777-0000-0000-0000-000000000001', null, false, 0, '[{"text": "Awaiting gate pass to enter server room.", "author": "technician@cctv.com", "timestamp": "2024-10-18T09:00:00Z"}]'::jsonb),
-  ('99999999-0000-0000-0000-000000000001', 'Warehouse Camera Fix', 'Lens cleaning and POE fix near Dock 4', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001', 'COMPLETED', 'MEDIUM', CURRENT_DATE - interval '1 days', null, null, true, 1500.00, '[{"text": "Cleaned lens and tested ping.", "author": "technician@cctv.com", "timestamp": "2024-10-19T10:15:00Z"}]'::jsonb),
-  ('99999999-0000-0000-0000-000000000001', 'Tech Park Access Control Audit', 'Test all biometric scanners for offline mode syncing.', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000002', 'IN_PROGRESS', 'MEDIUM', CURRENT_DATE, '77777777-0000-0000-0000-000000000002', null, false, 0, '[]'::jsonb),
-  ('99999999-0000-0000-0000-000000000001', 'Reddy Jewellers HDD Upgrade', 'Swap 2TB drives for 4TB Purple drives.', '00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001', 'PENDING', 'HIGH', CURRENT_DATE + interval '1 days', '77777777-0000-0000-0000-000000000002', null, true, 12000.00, '[{"text": "Checked drives out of inventory today.", "author": "manager@cctv.com", "timestamp": "2024-10-20T14:30:00Z"}]'::jsonb);
+  ('99999999-0000-0000-0000-000000000001', 'City Hospital NVR Setup', 'Install dual 16CH NVR at server room', null, null, 'PENDING', 'HIGH', CURRENT_DATE + interval '2 days', '77777777-0000-0000-0000-000000000001', null, false, 0, '[{"text": "Awaiting gate pass to enter server room.", "author": "technician@cctv.com", "timestamp": "2024-10-18T09:00:00Z"}]'::jsonb),
+  ('99999999-0000-0000-0000-000000000001', 'Warehouse Camera Fix', 'Lens cleaning and POE fix near Dock 4', null, null, 'COMPLETED', 'MEDIUM', CURRENT_DATE - interval '1 days', null, null, true, 1500.00, '[{"text": "Cleaned lens and tested ping.", "author": "technician@cctv.com", "timestamp": "2024-10-19T10:15:00Z"}]'::jsonb),
+  ('99999999-0000-0000-0000-000000000001', 'Tech Park Access Control Audit', 'Test all biometric scanners for offline mode syncing.', null, null, 'IN_PROGRESS', 'MEDIUM', CURRENT_DATE, '77777777-0000-0000-0000-000000000002', null, false, 0, '[]'::jsonb),
+  ('99999999-0000-0000-0000-000000000001', 'Reddy Jewellers HDD Upgrade', 'Swap 2TB drives for 4TB Purple drives.', null, null, 'PENDING', 'HIGH', CURRENT_DATE + interval '1 days', '77777777-0000-0000-0000-000000000002', null, true, 12000.00, '[{"text": "Checked drives out of inventory today.", "author": "manager@cctv.com", "timestamp": "2024-10-20T14:30:00Z"}]'::jsonb);
 
 INSERT INTO public.amc_contracts (organization_id, id, client_id, contract_number, start_date, end_date, annual_value, status, coverage_details) VALUES
   ('99999999-0000-0000-0000-000000000001', gen_random_uuid(), '11111111-0000-0000-0000-000000000002', 'AMC-2024-001', CURRENT_DATE - interval '6 months', CURRENT_DATE + interval '6 months', 45000.00, 'ACTIVE', 'Quarterly maintenance of 40 cameras and 3 NVRs.'),
@@ -223,13 +137,13 @@ ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.expenses (organization_id, id, expense_number, category, reference_type, reference_id, amount, vendor_name, status, notes) VALUES 
   ('99999999-0000-0000-0000-000000000002', gen_random_uuid(), 'EXP-M01', 'LABOR', 'GENERAL', null, 15000.00, 'Mechanic Guild Freelancer', 'UNPAID', 'Outsourced labor for engine block machining')
-ON CONFLICT (expense_number) DO NOTHING;
+ON CONFLICT (organization_id, expense_number) DO NOTHING;
 
 INSERT INTO public.tasks (organization_id, title, description, assigned_to, created_by, status, priority, due_date, project_id, amc_id, billable, billing_amount, comments) VALUES 
-  ('99999999-0000-0000-0000-000000000002', 'Engine Rebuild: RJ-14-1234', 'Strip engine, replace piston set, seal headers', '00000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000012', 'IN_PROGRESS', 'HIGH', CURRENT_DATE, '77777777-0000-0000-0000-000000000012', null, true, 8000.00, '[{"text": "Engine stripped. Awaiting machining.", "author": "technician@motors.com", "timestamp": "2024-10-18T09:00:00Z"}]'::jsonb),
-  ('99999999-0000-0000-0000-000000000002', 'Dispatch Oil Crates', 'Send 5 boxes of Motul to Gujarat Garage', '00000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000011', 'PENDING', 'MEDIUM', CURRENT_DATE + interval '3 days', null, null, false, 0, '[{"text": "Packed and ready for dispatch.", "author": "technician@motors.com", "timestamp": "2024-10-18T09:00:00Z"}]'::jsonb),
-  ('99999999-0000-0000-0000-000000000002', 'Fleet Maintenance: Dutt Logistics', 'Perform 10k service including brake pads and oil change on 3 trucks.', '00000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000012', 'PENDING', 'HIGH', CURRENT_DATE + interval '2 days', '77777777-0000-0000-0000-000000000011', null, false, 0, '[]'::jsonb),
-  ('99999999-0000-0000-0000-000000000002', 'Electrical Diagnosis: KA-01-9922', 'Check battery drain issue and rectify wiring shorts.', '00000000-0000-0000-0000-000000000013', '00000000-0000-0000-0000-000000000012', 'COMPLETED', 'MEDIUM', CURRENT_DATE - interval '2 days', null, null, true, 2500.00, '[{"text": "Replaced relay. No drain found.", "author": "technician@motors.com", "timestamp": "2024-10-21T09:00:00Z"}]'::jsonb);
+  ('99999999-0000-0000-0000-000000000002', 'Engine Rebuild: RJ-14-1234', 'Strip engine, replace piston set, seal headers', null, null, 'IN_PROGRESS', 'HIGH', CURRENT_DATE, '77777777-0000-0000-0000-000000000012', null, true, 8000.00, '[{"text": "Engine stripped. Awaiting machining.", "author": "technician@motors.com", "timestamp": "2024-10-18T09:00:00Z"}]'::jsonb),
+  ('99999999-0000-0000-0000-000000000002', 'Dispatch Oil Crates', 'Send 5 boxes of Motul to Gujarat Garage', null, null, 'PENDING', 'MEDIUM', CURRENT_DATE + interval '3 days', null, null, false, 0, '[{"text": "Packed and ready for dispatch.", "author": "technician@motors.com", "timestamp": "2024-10-18T09:00:00Z"}]'::jsonb),
+  ('99999999-0000-0000-0000-000000000002', 'Fleet Maintenance: Dutt Logistics', 'Perform 10k service including brake pads and oil change on 3 trucks.', null, null, 'PENDING', 'HIGH', CURRENT_DATE + interval '2 days', '77777777-0000-0000-0000-000000000011', null, false, 0, '[]'::jsonb),
+  ('99999999-0000-0000-0000-000000000002', 'Electrical Diagnosis: KA-01-9922', 'Check battery drain issue and rectify wiring shorts.', null, null, 'COMPLETED', 'MEDIUM', CURRENT_DATE - interval '2 days', null, null, true, 2500.00, '[{"text": "Replaced relay. No drain found.", "author": "technician@motors.com", "timestamp": "2024-10-21T09:00:00Z"}]'::jsonb);
 
 INSERT INTO public.amc_contracts (organization_id, id, client_id, contract_number, start_date, end_date, annual_value, status, coverage_details) VALUES
   ('99999999-0000-0000-0000-000000000002', gen_random_uuid(), '11111111-0000-0000-0000-000000000013', 'FLEET-AMC-001', CURRENT_DATE - interval '2 months', CURRENT_DATE + interval '10 months', 120000.00, 'ACTIVE', 'Annual maintenance for all logistics vehicles including oil checks.');

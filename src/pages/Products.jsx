@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, Edit, Trash2, Package, Filter, AlertCircle, Upload, Download, Printer, Tag } from 'lucide-react';
 import ProductModal from '../components/products/ProductModal';
@@ -32,7 +32,7 @@ const Products = () => {
 
         // Fetch products with their category and supplier names via JOINs
         const [productsRes, categoriesRes, suppliersRes] = await Promise.all([
-            supabase
+            db
                 .from('products')
                 .select(`
           *,
@@ -40,8 +40,8 @@ const Products = () => {
           suppliers (company_name)
         `)
                 .order('name'),
-            supabase.from('categories').select('id, name').order('name'),
-            supabase.from('suppliers').select('id, company_name').order('company_name')
+            db.from('categories').select('id, name').order('name'),
+            db.from('suppliers').select('id, company_name').order('company_name')
         ]);
 
         if (productsRes.error) {
@@ -72,7 +72,7 @@ const Products = () => {
             confirmLabel: 'Delete',
             danger: true,
             onConfirm: async () => {
-                const { error } = await supabase.from('products').delete().eq('id', id);
+                const { error } = await db.from('products').delete().eq('id', id);
                 if (!error) setProducts(products.filter(p => p.id !== id));
                 else toast('Could not delete product. It may be referenced in stock logs or bills.', 'error');
             },

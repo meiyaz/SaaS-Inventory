@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ArrowLeft, Printer, CheckCircle } from 'lucide-react';
@@ -29,13 +29,13 @@ const InvoicePrint = () => {
     const fetchData = async () => {
         setLoading(true);
         const [{ data: inv }, { data: lines }, { data: orgData }] = await Promise.all([
-            supabase.from('invoices').select('*').eq('id', invoiceId).single(),
-            supabase.from('invoice_line_items').select('*').eq('invoice_id', invoiceId).order('created_at'),
-            orgId ? supabase.from('organizations').select('name, phone, address, gst_number, billing_email').eq('id', orgId).single() : { data: null },
+            db.from('invoices').select('*').eq('id', invoiceId).single(),
+            db.from('invoice_line_items').select('*').eq('invoice_id', invoiceId).order('created_at'),
+            orgId ? db.from('organizations').select('name, phone, address, gst_number, billing_email').eq('id', orgId).single() : { data: null },
         ]);
         if (inv) {
             const { data: clientData } = inv.client_id
-                ? await supabase.from('clients').select('id, name, company_name, gst_number, address, phone, email').eq('id', inv.client_id).single()
+                ? await db.from('clients').select('id, name, company_name, gst_number, address, phone, email').eq('id', inv.client_id).single()
                 : { data: null };
             setInvoice({ ...inv, clients: clientData || null });
         }
@@ -48,10 +48,10 @@ const InvoicePrint = () => {
     if (!invoice) return <div className="text-center py-20 text-red-500">Invoice not found.</div>;
 
     const client = invoice.clients;
-    const cName = org.name || 'Your Company Name';
-    const cAddress = org.address || '123, Business Street, City';
-    const cGst = org.gst_number || 'YOUR_GST_NUMBER';
-    const cPhone = org.phone || '+91 00000 00000';
+    const cName = org.name || '';
+    const cAddress = org.address;
+    const cGst = org.gst_number;
+    const cPhone = org.phone;
 
     return (
         <div>
@@ -85,9 +85,9 @@ const InvoicePrint = () => {
                     </div>
                     <div className="text-right text-sm text-slate-600 space-y-0.5">
                         <p className="font-bold text-slate-900 text-base">{cName}</p>
-                        <p className="whitespace-pre-line">{cAddress}</p>
-                        <p>GST: {cGst}</p>
-                        <p>Ph: {cPhone}</p>
+                        {cAddress && <p className="whitespace-pre-line">{cAddress}</p>}
+                        {cGst && <p>GST: {cGst}</p>}
+                        {cPhone && <p>Ph: {cPhone}</p>}
                     </div>
                 </div>
 

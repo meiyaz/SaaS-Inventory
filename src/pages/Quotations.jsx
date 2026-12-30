@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { FileText, Plus, Search, Eye, Printer, CheckCircle, Clock, XCircle, Download, X, FolderKanban, ArrowRightLeft, Edit, Ban, AlertOctagon } from 'lucide-react';
@@ -47,7 +47,7 @@ const Quotations = () => {
 
     useEffect(() => {
         fetchQuotes();
-        supabase
+        db
             .from('projects')
             .select('id, title, project_code, clients(company_name, name)')
             .order('title')
@@ -56,7 +56,7 @@ const Quotations = () => {
 
     const fetchQuotes = async () => {
         setLoading(true);
-        const { data, error } = await supabase
+        const { data, error } = await db
             .from('quotations')
             .select('*, projects(title, project_code, clients(name, company_name)), clients(name, company_name)')
             .order('created_at', { ascending: false });
@@ -122,7 +122,7 @@ const Quotations = () => {
             return;
         }
 
-        const { error } = await supabase.from('quotations').update({ status: newStatus }).eq('id', quoteId);
+        const { error } = await db.from('quotations').update({ status: newStatus }).eq('id', quoteId);
         if (error) {
             toast('Failed to update status: ' + error.message, 'error');
             return;
@@ -131,7 +131,7 @@ const Quotations = () => {
     };
 
     const handleAcceptSubmit = async (quoteId) => {
-        const { error } = await supabase.from('quotations').update({ status: 'ACCEPTED' }).eq('id', quoteId);
+        const { error } = await db.from('quotations').update({ status: 'ACCEPTED' }).eq('id', quoteId);
         if (error) {
             toast('Failed to accept estimate: ' + error.message, 'error');
             return;
@@ -142,7 +142,7 @@ const Quotations = () => {
     const handleRejectSubmit = async (e) => {
         e.preventDefault();
         try {
-            const { error } = await supabase.from('quotations')
+            const { error } = await db.from('quotations')
                 .update({ status: 'REJECTED', notes: rejectReason })
                 .eq('id', rejectModal.id);
             if (error) throw error;

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../database';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { CheckSquare, Plus, MessageSquare, Save, X, IndianRupee, FileText, Briefcase, ShieldCheck } from 'lucide-react';
@@ -47,16 +47,16 @@ const Tasks = () => {
     const fetchData = async () => {
         setLoading(true);
         const promises = [
-            supabase.from('tasks')
+            db.from('tasks')
                 .select('*, assignee:users!tasks_assigned_to_fkey(email, raw_user_meta_data), creator:users!tasks_created_by_fkey(email, raw_user_meta_data), project:projects(title, client_id, clients(name, company_name)), amc:amc_contracts(contract_number, client_id, clients(name, company_name))')
                 .order('created_at', { ascending: false }),
         ];
 
         if (isManager) {
             promises.push(
-                supabase.from('organization_members').select('user_id, role, users(email, raw_user_meta_data)').eq('organization_id', orgId),
-                supabase.from('projects').select('id, title, client_id').eq('organization_id', orgId),
-                supabase.from('amc_contracts').select('id, contract_number, client_id').eq('organization_id', orgId).eq('status', 'ACTIVE'),
+                db.from('organization_members').select('user_id, role, users(email, raw_user_meta_data)').eq('organization_id', orgId),
+                db.from('projects').select('id, title, client_id').eq('organization_id', orgId),
+                db.from('amc_contracts').select('id, contract_number, client_id').eq('organization_id', orgId).eq('status', 'ACTIVE'),
             );
         }
 
@@ -89,21 +89,21 @@ const Tasks = () => {
             billable: newTask.billable,
             billing_amount: newTask.billable ? (parseFloat(newTask.billing_amount) || 0) : 0,
         };
-        await supabase.from('tasks').insert([payload]);
+        await db.from('tasks').insert([payload]);
         setShowNewTask(false);
         setNewTask({ title: '', description: '', assigned_to: '', priority: 'MEDIUM', due_date: '', project_id: '', amc_id: '', billable: false, billing_amount: '' });
         fetchData();
     };
 
     const handleStatusUpdate = async (taskId, newStatus) => {
-        await supabase.from('tasks').update({ status: newStatus }).eq('id', taskId);
+        await db.from('tasks').update({ status: newStatus }).eq('id', taskId);
         setTasks(tasks.map(t => t.id === taskId ? { ...t, status: newStatus } : t));
         if (selectedTask?.id === taskId) setSelectedTask(prev => ({ ...prev, status: newStatus }));
     };
 
     const handleAssigneeUpdate = async (taskId, newAssigneeId) => {
         const assignedUser = users.find(u => u.user_id === newAssigneeId);
-        await supabase.from('tasks').update({ assigned_to: newAssigneeId || null }).eq('id', taskId);
+        await db.from('tasks').update({ assigned_to: newAssigneeId || null }).eq('id', taskId);
         const newAssignee = assignedUser ? { email: assignedUser.users?.email, raw_user_meta_data: assignedUser.users?.raw_user_meta_data } : null;
         setTasks(tasks.map(t => t.id === taskId ? { ...t, assigned_to: newAssigneeId || null, assignee: newAssignee } : t));
         setSelectedTask(prev => ({ ...prev, assigned_to: newAssigneeId || null, assignee: newAssignee }));
@@ -115,7 +115,7 @@ const Tasks = () => {
         const newComment = { id: Date.now(), text: commentText, author: user.email, timestamp: new Date().toISOString() };
         const current = Array.isArray(selectedTask.comments) ? selectedTask.comments : [];
         const updated = [...current, newComment];
-        await supabase.from('tasks').update({ comments: updated }).eq('id', selectedTask.id);
+        await db.from('tasks').update({ comments: updated }).eq('id', selectedTask.id);
         setTasks(tasks.map(t => t.id === selectedTask.id ? { ...t, comments: updated } : t));
         setSelectedTask(prev => ({ ...prev, comments: updated }));
         setCommentText('');
@@ -138,7 +138,7 @@ const Tasks = () => {
         const invNumber = `INV-TASK-${new Date().getFullYear()}${String(new Date().getMonth() + 1).padStart(2, '0')}-${task.id.slice(0, 6).toUpperCase()}`;
         const dueDate = new Date(); dueDate.setDate(dueDate.getDate() + 15);
 
-        const { data: inv, error: invErr } = await supabase
+        const { data: inv, error: invErr } = await db
             .from('invoices')
             .insert([{
                 organization_id: orgId,
@@ -156,7 +156,7 @@ const Tasks = () => {
             .single();
 
         if (!invErr && inv) {
-            await supabase.from('invoice_line_items').insert([{
+            await db.from('invoice_line_items').insert([{
                 organization_id: orgId,
                 invoice_id: inv.id,
                 description: task.title,
